@@ -359,7 +359,6 @@
           .join("");
         return `
           <article class="asi-module" style="--module-accent:${escapeHtml(module.accent)}">
-            <span class="asi-count">${escapeHtml(moduleCount(module.id))}</span>
             <div class="asi-module-top">
               <span class="asi-glyph" aria-hidden="true">${escapeHtml(module.role.slice(0, 1))}</span>
               <span class="asi-role">${escapeHtml(module.role)}</span>
@@ -367,6 +366,7 @@
             <h3 class="asi-name">${escapeHtml(module.name)}</h3>
             <p class="asi-desc">${escapeHtml(module.description)}</p>
             <div class="asi-stages">${stages}</div>
+            <span class="asi-count">${escapeHtml(moduleCount(module.id))}</span>
           </article>`;
       })
       .join("");
@@ -396,17 +396,14 @@
   }
 
   // ---------------------------------------------------------------- lists
-  function taskRow(task, showDomain = false) {
+  function taskRow(task) {
     const friendly = FRIENDLY_STATUS[task.status] || "진행 중이에요";
     const domain = DOMAIN_LABEL[task.domain] || task.domain;
-    const sub = showDomain
-      ? `${domain} · ${friendly}`
-      : `${friendly} · ${task.stage_label || STAGE_LABEL[task.current_stage] || task.current_stage}`;
     return `<button class="task-item" type="button" data-task-id="${escapeHtml(task.id)}">
       <span class="task-dot ${escapeHtml(task.status)}" aria-hidden="true"></span>
       <span class="task-main">
         <span class="task-title">${escapeHtml(task.title)}</span>
-        <span class="task-sub">${escapeHtml(sub)}</span>
+        <span class="task-sub">${escapeHtml(domain)} · ${escapeHtml(friendly)}</span>
       </span>
       <span class="task-meta">
         ${statusBadge(task.status)}
@@ -428,7 +425,7 @@
     const filtered = state.filter ? tasks.filter((task) => task.status === state.filter) : tasks;
     const body = $("#all-tasks");
     body.innerHTML = filtered.length
-      ? filtered.map((task) => taskRow(task, true)).join("")
+      ? filtered.map((task) => taskRow(task)).join("")
       : `<p class="empty">조건에 맞는 작업이 없어요.</p>`;
   }
 
