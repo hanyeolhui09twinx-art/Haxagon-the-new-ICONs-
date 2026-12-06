@@ -23,6 +23,8 @@ Rather than competing in the race for generalized AGI, Haxagon focuses exclusive
 HAXAGON v1은 이 선언을 실제로 돌아가는 **개인용 AI 에이전트 오케스트레이터**로 구현한 첫 프로토타입입니다.
 하나의 거대 모델에 모든 판단을 맡기지 않습니다. 각 단계마다 그 일만 하는 **특화 ASI**가 있고, 개인 에이전트는 순서와 상태만 소유합니다. 어느 모듈도 자기 결과를 스스로 승인할 수 없습니다.
 
+**인지 자본주의(cognitive capitalism) 관점에서 보면** 이 제품의 목적은 더 많은 프롬프트를 파는 것이 아니라, 개인의 판단·검증된 근거·축적된 과업 기억을 **오래 남는 개인 지적 자본**으로 바꾸는 것입니다. 그 자본은 사용자의 SQLite 파일에 남고, 플랫폼이 회수하거나 임대하지 않습니다. 시민 개인이 자기 판단의 레버리지를 소유하게 하는 것 — 그것이 HAXAGON이 추구하는 방향입니다.
+
 ```
                         ┌──────────────────────────────────────────┐
                         │   Personal AI Agent (orchestrator)       │
@@ -56,6 +58,9 @@ HAXAGON v1은 이 선언을 실제로 돌아가는 **개인용 AI 에이전트 �
 - **특화 ASI 5종**: 코딩 / 검증 / 산업 인텔리전스 / 미래 영향 / 거버넌스. 각 단계 로그에 어느 ASI가 처리했는지 기록됩니다 (`asi_trace`).
 - **엄격한 근거 사슬**: 시나리오는 반드시 실재하는 근거 ID를 인용하고, 추천은 반드시 시나리오를 인용합니다. 근거를 몰래 끼워 넣거나, 부정 시나리오만으로 "채택"을 권고하거나, 확률 합이 1을 넘으면 저장 전에 거부됩니다.
 - **승인 게이트**: 승인/거절/수정 요청이 모두 기록됩니다. 승인 전에는 어떤 부작용 있는 동작도 실행되지 않습니다. 수정 요청 시 근거는 그대로 두고 코딩 ASI만 새 버전을 생성합니다.
+- **과업 메모리**: 같은 도메인의 선행 결정(승인·거절·검증 점수)이 다음 과업의 근거로 자동 편입됩니다. 첫 과업에서는 아무것도 지어내지 않고, 기록이 쌓인 뒤에만 메모리 근거가 생깁니다.
+- **출처 명확성**: 모든 근거에 `[1]`, `[2]` 인용 번호와 `source_type`, `source_reference`(리포지토리 경로·과업 필드·로컬 테이블), `excerpt`, `observed_at`이 붙습니다. 시나리오·추천·장기 영향의 모든 주장은 이 번호로 출처 목록에 역추적됩니다.
+- **음성**: 마이크 버튼으로 과업을 말해서 만들고(Web Speech API), 과업 상세·승인 화면에서 음성 브리핑을 들을 수 있습니다. 지원하지 않는 브라우저에서는 자동으로 숨겨지고 입력으로 대체됩니다.
 
 ## 핵심 원칙
 
@@ -64,6 +69,54 @@ HAXAGON v1은 이 선언을 실제로 돌아가는 **개인용 AI 에이전트 �
 3. **Human-in-the-Loop** — 마지막 결정은 사람이 합니다. 거버넌스 ASI는 대신 결정하지 않습니다.
 4. **Sovereign by design** — 계정도, 원격 저장소도, 토큰 과금도 없습니다. 데이터는 내 SQLite 파일에 있습니다.
 5. **Zero-friction core** — 핵심 루프는 무료·로컬입니다. LLM API 키(BYOK)는 선택 사항입니다.
+
+## 범용 시장에서도 통하는 이유
+
+v1은 **빌더·창업자·CTO**의 코딩과 시장 판단에서 먼저 검증합니다. 하지만 제품의 중심은 코드 생성기가 아니라
+`과업 → 근거 → 시나리오 → 검증 → 승인` 엔진입니다. 이 엔진이 요구하는 것은 도메인 지식이 아니라 **되돌리기 어려운 결정**입니다.
+
+- 채용: 후보 평가 기준, 근거, 반대 시나리오, 최종 승인
+- 계약·구매: 조건 비교, 리스크 시나리오, 장기 비용, 승인 기록
+- 투자·자금: 가정, 하방 시나리오, 이해관계자 승인
+- 개인 생활: 이사·보험·진로처럼 한 번 정하면 되돌리기 비싼 선택
+
+코딩 ASI만 도메인별 산출물을 바꾸고, 검증·산업 인텔리전스·미래 영향·거버넌스 ASI는 그대로 재사용됩니다.
+그래서 같은 제품이 개발 도구를 넘어 **개인과 조직의 고위험 의사결정 인프라**로 확장됩니다.
+
+## 복리와 관성
+
+HAXAGON의 성장 동력은 락인이 아니라 **축적**입니다.
+
+- **Evidence Cache**: 반복되는 근거(보안 기준, 프레임워크 특성, 운영 함정)는 과업마다 다시 조사하지 않고 재사용됩니다. 대시보드가 실제 재사용 건수를 보여 줍니다.
+- **Task Memory**: 같은 도메인의 승인·거절·검증 점수가 다음 과업의 근거로 들어갑니다. "지난번에 왜 거절했는지"를 에이전트가 기억합니다.
+- **관성**: 과업이 쌓일수록 첫 제안의 품질이 올라가고, 재검토 비용이 줄고, 승인까지 걸리는 시간이 짧아집니다. 사용자가 떠나기 어려워지는 것이 아니라, **남아 있는 기록이 계속 이자를 내는** 구조입니다.
+- **주권 유지**: 그 기록은 `data/haxagon.db` 한 파일에 있고, 언제든 복사·백업·삭제할 수 있습니다. 이탈 비용을 인위적으로 만들지 않습니다.
+
+## 출처 명확성 (Perplexity-grade Source Provenance)
+
+HAXAGON은 "그럴듯한 문장"을 신뢰의 단위로 삼지 않습니다. 모든 발견에는 번호가 붙은 출처가 있습니다.
+
+- 각 근거(`Evidence`)는 `citation_index`(`[1]`, `[2]`…), `source_type`, `source_reference`, `excerpt`, `observed_at`, `confidence`를 함께 저장합니다.
+- `source_reference`는 추적 가능한 포인터입니다:
+  - 내장 지식 → `repo:backend/services/future_impact_service.py#PACKS[auth][0]` (저장소의 해당 항목으로 바로 확인)
+  - 사용자 입력 → `task:tsk_…#description`
+  - 실행 환경 → `runtime:python-3.12.16/linux`
+  - 과업 기억 → `sqlite://data/haxagon.db#tasks?domain=backend&status=approved,rejected`
+- 모든 시나리오·추천·장기 영향은 `citation_indices`로 출처를 인용합니다. 인용 없는 주장은 UI와 API 어디에도 표시되지 않습니다.
+- 시나리오 분석 응답은 **Sources & Provenance** 목록(`sources`)을 함께 내려주며, UI의 `[n]` 배지는 그 목록의 해당 행으로 스크롤합니다.
+- 내장 휴리스틱은 “휴리스틱”, 사용자 입력·런타임·과업 기억은 “실측”으로 구분됩니다.
+
+## 음성과 퍼스널 에이전트 연속성
+
+- **음성 입력**: 새 과업 창에서 🎙 버튼을 누르고 말하면 제목/설명이 채워집니다. Web Speech API를 쓰며, 지원하지 않는 브라우저에서는 버튼이 자동으로 숨겨집니다(오프라인 음성 인식은 브라우저 정책에 따릅니다).
+- **음성 브리핑**: 과업 상세와 승인 화면의 🔊 버튼이 현재 상태·검증 점수·권고·장기 영향·출처 수를 한국어로 읽어 줍니다. 손을 쓰지 않고 승인 여부를 판단할 때 쓰는 용도입니다.
+- **연속성**: 에이전트는 매 세션 낯선 프롬프트를 받지 않습니다. 같은 도메인의 선행 승인·거절·검증 점수와 재사용 근거가 다음 과업에 자동으로 들어갑니다. 기억은 사용자의 SQLite에 있고, 사용자가 언제든 읽고 지울 수 있습니다.
+
+## 쉬운 화면, 깊은 기술
+
+- 기본 화면은 **큰 입력창 하나 + 🎙 음성 + “시작하기”** 뿐입니다. 대기 중인 과업은 “승인하기 / 다시 검토” 큰 버튼으로 바로 처리합니다.
+- 전문용어·근거 출처·ASI 점수·파이프라인 로그·원본 제안 코드는 과업 상세의 **“상세 기술 보기 (Technical View)”** 접이식 영역에만 있습니다.
+- 고대비 색상, 큰 글자, 키보드 포커스, 스크린리더 라벨을 적용해 7세부터 90세까지 같은 화면을 쓸 수 있게 했습니다.
 
 ## 데이터 주권과 데이터 플라이휠
 
@@ -88,6 +141,7 @@ backend/
     asi_registry.py        특화 ASI 5종 정의 (단계 소유권)
     future_impact_service.py  결정론적 오프라인 엔진
     analysis_service.py    검증된 분석 저장
+    memory_service.py      과업 메모리 · Evidence Cache 재사용 측정
     task_service.py        과업 CRUD · 단계 기록 · 통계
     llm_provider.py        선택적 LLM 훅 (실패 시 로컬 폴백)
     sovereignty_service.py 주권·기여 설정
@@ -96,6 +150,8 @@ backend/
 tests/                     53개 테스트
 docs/ARCHITECTURE.md       상태 머신·재개 규칙·계약 상세
 Dockerfile · docker-compose.yml · run_offline.sh · run_offline.bat
+docs/ENTERPRISE.md      기업 도입 체크리스트 (감사·통합·보안·백업)
+docs/ASI_ROADMAP.md     Stage 1/2 특화 ASI 로드맵 · 창업 원칙
 ```
 
 ## 빠른 시작
@@ -116,7 +172,7 @@ uvicorn backend.main:app --host 0.0.0.0 --port 8000
 **macOS / Linux**
 
 ```bash
-./run_offline.sh
+bash run_offline.sh
 ```
 
 **Windows**
@@ -149,6 +205,22 @@ docker run -d -p 8000:8000 -v haxagon_data:/data haxagon:1.0.0
 
 > 호스팅 계정 개설·결제는 사용자(또는 보호자)의 몫입니다. 이 저장소는 배포 설정만 제공합니다.
 
+## 기업 도입 (on-premise / private cloud)
+
+도입은 한 줄입니다.
+
+```bash
+cp .env.example .env && docker compose up -d --build
+```
+
+- **데이터가 회사 밖으로 나가지 않습니다.** 기본 엔진은 외부 API를 호출하지 않고, `/data` 볼륨의 SQLite에만 저장합니다. 폐쇄망에서도 그대로 동작합니다.
+- **감사 추적(audit trail)**: `stage_log`에 단계·담당 ASI·시각·소요시간·결과가, `verifications`에 검사 항목별 통과 여부가, 승인/거절/수정 요청에 결정자·사유·시각이 남습니다.
+- **통합은 OpenAPI로**: `/docs`(Swagger UI), `/redoc`, `/openapi.json`이 기본 제공됩니다. 기존 티켓·CI·Slack 워크플로에서 `POST /api/tasks`, `POST /api/tasks/{id}/decision`만 호출하면 됩니다.
+- **내보내기**: `GET /api/tasks/{id}/export`가 근거·검증·시나리오·출처·결정을 포함한 전체 JSON을 내려줍니다. 보관·이관·감사 제출용입니다.
+- **제로 락인**: 라이선스 서버, 계정 서버, 데이터 업로드가 없습니다. `data/haxagon.db` 파일과 export JSON이 곧 자산입니다.
+- **권장 배치**: 리버스 프록시(TLS) + 사내 SSO/인증을 앞단에 두세요. v1에는 자체 인증이 없으므로 인터넷에 직접 노출하지 않습니다. 백업은 `/data` 볼륨 스냅샷으로 충분합니다.
+- 상세 체크리스트: [`docs/ENTERPRISE.md`](docs/ENTERPRISE.md)
+
 ## 환경변수
 
 `.env.example` 참고. 전부 선택 사항이며, 아무것도 설정하지 않으면 완전 오프라인으로 동작합니다.
@@ -175,6 +247,7 @@ docker run -d -p 8000:8000 -v haxagon_data:/data haxagon:1.0.0
 | GET | `/api/tasks/{id}` | 전체 파이프라인 |
 | POST | `/api/tasks/{id}/run` | 실행·재개 |
 | POST | `/api/tasks/{id}/decision` | 승인·거절·수정 요청 |
+| GET | `/api/tasks/{id}/export` | 감사·이관용 전체 JSON |
 | POST | `/api/scenario-analysis/validate` | 엄격 계약 사전 검사 (저장 없음) |
 | POST | `/api/scenario-analysis` | 검증 후 저장 |
 | GET | `/api/scenario-analysis/{id}` | 저장된 분석 |
@@ -184,7 +257,7 @@ docker run -d -p 8000:8000 -v haxagon_data:/data haxagon:1.0.0
 ```bash
 pip install -r requirements-dev.txt
 pytest -q
-# 53 passed
+# 69 passed
 ```
 
 테스트가 검증하는 것:
@@ -194,6 +267,8 @@ pytest -q
 - 중단 후 새 프로세스에서 재개했을 때 근거·제안이 중복 생성되지 않는지
 - 수정 요청 시 근거를 재사용하고 제안 버전만 올라가는지
 - 오프라인 엔진의 결정성과 "실측/휴리스틱" 구분
+- 출처 번호(`citation_index`)·`source_reference`·`observed_at`이 모든 근거에 있고, 시나리오·추천·영향 인용이 실제 출처를 가리키는지
+- 과업 메모리·Evidence Cache 재사용 지표가 실제로 쌓이는지
 - 주권 설정 기본값(기여 꺼짐·전송 없음)과 변경 지속성
 
 ## 오픈소스 기반 vs 자체 개발
@@ -226,11 +301,20 @@ pytest -q
 
 ## 로드맵
 
-- [ ] 실측 데이터 커넥터(텔레메트리·취약점 DB)와 근거 신뢰도 보정
-- [ ] 승인된 패치의 샌드박스 적용·회귀 테스트 자동화
-- [ ] 익명 검증 트레이스의 명시적 내보내기(사용자가 직접 실행)
-- [ ] 다중 사용자·조직 모드(로컬 우선 유지)
-- [ ] ASI별 벤치마크와 신뢰도 캘리브레이션
+전체 ASI 로드맵과 창업 원칙은 **[`docs/ASI_ROADMAP.md`](docs/ASI_ROADMAP.md)** 에 정리했습니다.
+
+- **Stage 1 · Core Foundation ASI**: Coding, Security/Hacking, Learning, Watchdog/Monitoring, Integration/Automation, Screen & Data Preservation(Memory), UI & Design
+- **Stage 2 · Domain Expansion ASI**: Management, Macroeconomics, Microeconomics, Market Analysis, Company Analysis, Unified Protocol, Advisory/Counseling
+- v1 완료: Coding · Memory · UI (Stage 1), Industry/Market · Future Impact (Stage 2 확장), Verification · Governance (횡단)
+- v1 부분/예정: Security(정적 점검), Integration(OpenAPI/Docker), Learning·Watchdog(로드맵)
+
+단기 로드맵:
+
+- [ ] Learning ASI — 승인·거절·검증 실패에서 규칙 후보를 추출
+- [ ] Watchdog ASI — 실행 시간·실패율·비용 급증 감지와 자동 중단
+- [ ] Security ASI 심화 — 샌드박스 재현·패치·회귀 테스트
+- [ ] Integration ASI — CI·티켓·메신저 커넥터
+- [ ] Stage 2 — Market → Company → Management → Macro/Micro → Advisory
 
 ## License
 

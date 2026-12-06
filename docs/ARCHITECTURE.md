@@ -131,6 +131,45 @@ a model.
 `app_settings`. All child tables cascade on task deletion; SQLite foreign keys
 and WAL are enabled per connection.
 
+## Citation & provenance (Perplexity-grade)
+
+Nothing in an analysis is allowed to be an unattributed claim.
+
+* `Evidence.citation_index` is assigned 1..N when evidence is collected for a
+  task, so `[3]` always means the same row inside that task.
+* `Evidence.source_reference` is a machine-checkable pointer:
+  * `repo:backend/services/future_impact_service.py#PACKS[auth][0]` — the exact
+    curated item in this repository;
+  * `task:tsk_…#constraints` — a field of the task itself;
+  * `runtime:python-3.12.16/linux` — the environment that produced the row;
+  * `sqlite://data/haxagon.db#tasks?domain=…` — the user's own task memory.
+* `ScenarioAnalysis.sources` freezes a snapshot of the cited evidence at
+  analysis time, so the provenance list survives later edits.
+* `ScenarioRecord.citation_indices`, `Recommendation.citation_indices` and
+  `FutureImpact.citation_indices` store the exact numbers shown as badges in the
+  UI. The strict validator guarantees those ids exist before storage.
+* Heuristic rows carry `simulated=true`; the UI renders them differently from
+  measured/user-supplied rows.
+
+## Voice and continuity
+
+The voice features are browser-native, not a cloud speech service:
+
+* `SpeechRecognition` (`ko-KR`) fills the task title/description. If the browser
+  has no support, the button is hidden and the form works normally.
+* `speechSynthesis` reads a briefing built from persisted task state: status,
+  stage, verification scores, top recommendation, impact score, citation count.
+* No audio is uploaded to HAXAGON; the server never receives audio.
+* Continuity is data, not memory in a model: `memory_service` turns prior
+  decisions in the same domain into a citable evidence row (`과업 메모리`) on
+  later tasks.
+
+## Enterprise deployment
+
+`Dockerfile`, `docker-compose.yml` and `.env.example` are the whole deployment.
+`docs/ENTERPRISE.md` covers audit export, OpenAPI integration, security posture,
+backup/restore and the v1 support boundary.
+
 ## Known limits (v1)
 
 * The offline engine is a decision-support prototype, not a live vulnerability

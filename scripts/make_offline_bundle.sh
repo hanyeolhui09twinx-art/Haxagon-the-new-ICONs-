@@ -12,11 +12,13 @@ rm -rf "dist/${NAME}"
 mkdir -p "dist/${NAME}"
 cp -R backend tests README.md requirements.txt requirements-dev.txt pytest.ini \
       Dockerfile docker-compose.yml .env.example run_offline.sh run_offline.bat \
-      "dist/${NAME}/"
+      docs "dist/${NAME}/"
 chmod +x "dist/${NAME}/run_offline.sh"
 
-( cd dist && zip -qr "${NAME}.zip" "${NAME}" )
+# Uses Python's zipfile module so the script needs no external zip binary.
+rm -f "$OUT"
+python3 -m zipfile -c "$OUT" "dist/${NAME}"
 rm -rf "dist/${NAME}"
 
 echo "built ${OUT}"
-echo "사용자는 압축을 풀고 run_offline.sh (Windows: run_offline.bat)를 실행하면 됩니다."
+echo "압축을 풀고 run_offline.sh (Windows: run_offline.bat)를 실행하면 됩니다."
