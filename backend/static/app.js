@@ -161,6 +161,29 @@
     return "퍼스널 에이전트";
   }
 
+  // ------------------------------------------------------------- citations
+  function citationBadges(indices) {
+    const list = (indices || []).filter((value) => Number(value) > 0);
+    return list
+      .map(
+        (value) =>
+          `<a class="cite" href="#source-${value}" title="출처 ${value}로 이동" aria-label="출처 ${value}">[${value}]</a>`
+      )
+      .join(" ");
+  }
+
+  function citationMap(analysis) {
+    const map = Object.create(null);
+    (analysis && analysis.sources ? analysis.sources : []).forEach((source) => {
+      map[source.evidence_id] = source.citation_index;
+    });
+    return map;
+  }
+
+  function badgesForEvidence(ids, map) {
+    return citationBadges((ids || []).map((id) => map[id]).filter(Boolean));
+  }
+
   // ---------------------------------------------------------------- boot
   async function boot() {
     try {
@@ -261,6 +284,15 @@
     $("#kpi-reliability-hint").textContent = `승인률 × 검증 점수 · 평균 ${pct(
       stats.average_verification_score ?? 0
     )}`;
+
+    const decided = $("#compound-decided");
+    const reused = $("#compound-reused");
+    const score = $("#compound-score");
+    if (decided) decided.textContent = stats.decided_tasks ?? 0;
+    if (reused) reused.textContent = stats.reused_evidence_count ?? 0;
+    if (score) score.textContent = pct(stats.average_verification_score ?? 0);
+    const cacheHits = $("#compound-cache");
+    if (cacheHits) cacheHits.textContent = stats.cache_hits ?? 0;
   }
 
   function moduleCount(moduleId) {
@@ -345,6 +377,7 @@
 
   function renderTasks() {
     const tasks = state.tasks || [];
+    renderTodo(tasks);
     const recent = tasks.slice(0, 6);
     const recentBody = $("#recent-tasks");
     recentBody.innerHTML = recent.length
@@ -356,6 +389,87 @@
     body.innerHTML = filtered.length
       ? filtered.map((task) => taskRow(task, ["domain"])).join("")
       : `<tr><td colspan="6" class="empty-cell">조건에 맞는 과업이 없습니다.</td></tr>`;
+  }
+
+  function renderTodo(tasks) {
+    const panel = $("#todo-panel");
+    const list = $("#todo-list");
+    if (!panel || !list) return;
+    const awaiting = tasks.filter((task) => task.status === "awaiting_approval");
+    panel.hidden = awaiting.length === 0;
+    list.innerHTML = awaiting
+      .map(
+        (task) => `<div class="todo-item">
+          <strong>${escapeHtml(task.title)}
+            <span class="todo-sub">에이전트가 준비를 마쳤어요 · ${escapeHtml(fmtDate(task.updated_at))}</span>
+          </strong>
+          <div class="todo-actions">
+            <button class="btn btn-approve" data-action="quick-approve" data-id="${escapeHtml(task.id)}" type="button">승인하기</button>
+            <button class="btn btn-revision" data-action="quick-review" data-id="${escapeHtml(task.id)}" type="button">다시 검토</button>
+          </div>
+        </div>`
+      )
+      .join("");
+  }
+
+  async function quickCreate() {
+    const input = $("#quick-task-input");
+    const button = $("#quick-submit");
+    if (!input || !button) return;
+    const title = input.value.trim();
+    if (title.length < 3) {
+      toast("하고 싶은 일을 3글자 이상 적어 주세요.", "error");
+      input.focus();
+      return;
+    }
+    button.disabled = true;
+    button.textContent = "준비 중…";
+    try {
+      const result = await api("/api/tasks", {
+        method: "POST",
+        body: JSON.stringify({
+          title: title.slice(0, 240),
+          description: title,
+          domain: "general",
+          task_type: "feature",
+          auto_run: true,
+        }),
+      });
+      input.value = "";
+      toast(result.message || "준비를 시작했어요.", result.ok ? "ok" : "error");
+      await refresh();
+      if (result.task) openTask(result.task.id);
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      button.disabled = false;
+      button.textContent = "시작하기";
+    }
+  }
+
+  async function quickApprove(taskId) {
+    if (!window.confirm("이 결과를 승인할까요?")) return;
+    try {
+      const result = await api(`/api/tasks/${taskId}/decision`, {
+        method: "POST",
+        body: JSON.stringify({ decision: "approve", note: "간편 승인", approver: "operator" }),
+      });
+      toast("승인했어요. 수고하셨습니다!", "ok");
+      await refresh();
+      if (state.currentTask && state.currentTask.id === taskId) {
+        state.currentTask = result.task;
+        renderDrawer(result.task);
+      }
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  }
+
+  function quickReview(taskId) {
+    openTask(taskId).then(() => {
+      toast("상세 화면에서 “다시 검토”를 눌러 이유를 적어 주세요.");
+      setTimeout(() => $("#tech-view")?.removeAttribute("open"), 300);
+    });
   }
 
   // ---------------------------------------------------------------- drawer
@@ -444,16 +558,17 @@
       <div class="evidence-grid">
         ${evidence
           .map(
-            (item) => `<article class="evidence-card">
+            (item) => `<article class="evidence-card" id="evidence-${escapeHtml(item.id)}">
               <div class="evidence-top">
-                <span class="evidence-title">${escapeHtml(item.title)}</span>
+                <span class="evidence-title">${item.citation_index ? `<a class="cite" href="#source-${item.citation_index}">[${item.citation_index}]</a> ` : ""}${escapeHtml(item.title)}</span>
                 <span class="${item.is_simulated ? "sim-badge" : "real-badge"}">${item.is_simulated ? "휴리스틱" : "실측"}</span>
               </div>
-              <span class="evidence-source">${escapeHtml(item.source)}</span>
+              <span class="evidence-source">${escapeHtml(item.source)} · ${escapeHtml(item.source_type)}</span>
               <p class="evidence-excerpt">${escapeHtml(item.excerpt || item.content || "")}</p>
+              ${item.source_reference ? `<code class="source-ref">${escapeHtml(item.source_reference)}</code>` : ""}
               <div class="evidence-foot">
                 <span class="confidence">${bar(item.confidence, "green")}${pct(item.confidence)}</span>
-                <span class="evidence-id">${escapeHtml(item.id)}</span>
+                <span class="evidence-id">${escapeHtml(fmtDate(item.observed_at || item.created_at))}</span>
               </div>
             </article>`
           )
@@ -564,7 +679,7 @@
   function scenarioSection(task) {
     const analysis = task.scenario_analysis;
     if (!analysis) return "";
-    const evidenceById = Object.fromEntries((task.evidence || []).map((item) => [item.id, item]));
+    const citeMap = citationMap(analysis);
     return `<div class="drawer-section">
       <div class="section-head">
         <h3>산업·시나리오 분석</h3>
@@ -584,12 +699,7 @@
                 <span class="tag">${escapeHtml(HORIZON_LABEL[scenario.horizon] || scenario.horizon)}</span>
               </div>
               <p class="scenario-desc">${escapeHtml(scenario.description)}</p>
-              <div class="scenario-meta">${(scenario.evidence_ids || [])
-                .map(
-                  (id) =>
-                    `<span class="tag evidence" title="${escapeHtml(evidenceById[id] ? evidenceById[id].title : id)}">${escapeHtml(id.slice(-8))}</span>`
-                )
-                .join("")}</div>
+              <div class="scenario-meta">${citationBadges(scenario.citation_indices)}</div>
             </article>`
           )
           .join("")}
@@ -610,12 +720,10 @@
                   .map((action) => `<li>${escapeHtml(action)}</li>`)
                   .join("")}</ul>` : ""}
                 <div class="rec-refs">
+                  ${citationBadges(rec.citation_indices)}
                   ${(rec.scenario_ids || [])
                     .map((id) => `<span class="tag">시나리오 ${escapeHtml(id.slice(-10))}</span>`)
-                    .join("")}
-                  ${(rec.evidence_ids || [])
-                    .map((id) => `<span class="tag evidence">근거 ${escapeHtml(id.slice(-8))}</span>`)
-                    .join("")}
+                    .join(" ")}
                 </div>
               </article>`
             )
@@ -631,7 +739,7 @@
                   (row) => `<tr>
                     <td>${escapeHtml(row.sector)}</td>
                     <td>${escapeHtml(row.direction)}<br /><span class="small">${escapeHtml(row.reason)}</span></td>
-                    <td>${(row.evidence_ids || []).map((id) => `<span class="tag evidence">${escapeHtml(id.slice(-8))}</span>`).join(" ")}</td>
+                    <td>${badgesForEvidence(row.evidence_ids, citeMap)}</td>
                     <td>${pct(row.confidence)}</td>
                   </tr>`
                 )
@@ -639,6 +747,36 @@
             </table>`
           : ""
       }
+      ${sourcesSection(analysis)}
+    </div>`;
+  }
+
+  function sourcesSection(analysis) {
+    const sources = analysis.sources || [];
+    if (!sources.length) return "";
+    return `<div id="sources" style="margin-top:18px">
+      <div class="section-head">
+        <h3>출처와 근거 추적 <span class="muted">${sources.length}건</span></h3>
+        <span class="section-kicker">SOURCES &amp; PROVENANCE</span>
+      </div>
+      <p class="muted small">모든 시나리오·추천·영향 점수는 아래 출처로 역추적됩니다. 내장 휴리스틱은 “휴리스틱”으로 표시됩니다.</p>
+      <div class="source-list">
+        ${sources
+          .map(
+            (source) => `<div class="source-row" id="source-${source.citation_index}">
+              <a class="cite" href="#source-${source.citation_index}" aria-label="출처 ${source.citation_index}">[${source.citation_index}]</a>
+              <div>
+                <span class="source-title">${escapeHtml(source.title)}
+                  <span class="${source.simulated ? "sim-badge" : "real-badge"}">${source.simulated ? "휴리스틱" : "실측"}</span>
+                </span>
+                <span class="source-meta">${escapeHtml(source.source)} · ${escapeHtml(source.source_type)} · 신뢰도 ${pct(source.confidence)} · ${escapeHtml(fmtDate(source.observed_at))}</span>
+                ${source.source_reference ? `<code class="source-ref">${escapeHtml(source.source_reference)}</code>` : ""}
+                ${source.excerpt ? `<p class="source-excerpt">${escapeHtml(source.excerpt)}</p>` : ""}
+              </div>
+            </div>`
+          )
+          .join("")}
+      </div>
     </div>`;
   }
 
@@ -673,7 +811,7 @@
             .join("")}
         </div>
       </div>
-      <p class="muted small" style="margin-top:12px">${escapeHtml(impact.narrative)}</p>
+      <p class="muted small" style="margin-top:12px">${citationBadges(impact.citation_indices)} ${escapeHtml(impact.narrative)}</p>
       <div class="horizon-list">
         ${(impact.horizons || [])
           .map(
@@ -699,57 +837,99 @@
     </div>`;
   }
 
-  function approvalSection(task) {
-    if (task.status === "awaiting_approval") {
-      return `<div class="approval-box">
-        <h3>거버넌스 ASI · 사람의 결정이 필요합니다</h3>
-        <p class="muted small">검증을 통과한 결과입니다. 승인 전에는 어떤 부작용 있는 동작도 실행되지 않습니다.</p>
-        <textarea class="approval-note" id="approval-note" rows="2" placeholder="승인·거절·수정 요청 사유 (거절/수정은 필수)"></textarea>
-        <div class="approval-actions">
-          <button class="btn btn-approve" data-action="decide" data-decision="approve" type="button">승인</button>
-          <button class="btn btn-revision" data-action="decide" data-decision="revision" type="button">수정 요청</button>
-          <button class="btn btn-reject" data-action="decide" data-decision="reject" type="button">거절</button>
-        </div>
-      </div>`;
-    }
-    if (task.approved_by) {
-      return `<div class="drawer-section">
-        <div class="section-head"><h3>결정 기록</h3><span class="section-kicker">GOVERNANCE ASI</span></div>
-        <p class="decision-record">${statusBadge(task.status)} · ${escapeHtml(task.approved_by)} · ${escapeHtml(fmtDate(task.decided_at))}</p>
-        ${task.approval_note ? `<p class="muted small" style="margin-top:6px">${escapeHtml(task.approval_note)}</p>` : ""}
-      </div>`;
-    }
-    return "";
+  function decisionRecord(task) {
+    if (!task.approved_by) return "";
+    return `<div class="drawer-section">
+      <div class="section-head"><h3>결정 기록</h3><span class="section-kicker">GOVERNANCE ASI</span></div>
+      <p class="decision-record">${statusBadge(task.status)} · ${escapeHtml(task.approved_by)} · ${escapeHtml(fmtDate(task.decided_at))}</p>
+      ${task.approval_note ? `<p class="muted small" style="margin-top:6px">${escapeHtml(task.approval_note)}</p>` : ""}
+    </div>`;
+  }
+
+  const FRIENDLY_STATUS = {
+    pending: "아직 시작 전이에요",
+    running: "지금 일하고 있어요",
+    awaiting_approval: "확인만 하면 돼요",
+    approved: "완료했어요",
+    rejected: "하지 않기로 했어요",
+    revision_requested: "다시 준비하고 있어요",
+    failed: "문제가 생겼어요",
+  };
+
+  function simpleSummary(task) {
+    const analysis = task.scenario_analysis;
+    const adopt = analysis
+      ? (analysis.recommendations || []).find((rec) => rec.recommendation_type === "adopt")
+      : null;
+    const friendly = FRIENDLY_STATUS[task.status] || "진행 중이에요";
+    const canRun = !["awaiting_approval", "approved", "rejected", "running"].includes(task.status);
+
+    let line;
+    if (task.status === "awaiting_approval") line = "에이전트가 결과를 준비했어요. 맞는지 보고 정해 주세요.";
+    else if (task.status === "approved") line = "승인되어 마무리됐어요. 기록은 이 기기에 남아 있어요.";
+    else if (task.status === "rejected") line = "이번에는 하지 않기로 했어요. 이유도 함께 저장했어요.";
+    else if (task.status === "failed") line = "중간에 문제가 생겼어요. 다시 시도할 수 있어요.";
+    else if (task.status === "running") line = "자료를 모으고 검토하는 중이에요. 잠시만 기다려 주세요.";
+    else line = "아직 시작하지 않았어요. 버튼을 누르면 에이전트가 시작해요.";
+
+    const sourceCount = analysis && analysis.sources ? analysis.sources.length : (task.evidence || []).length;
+    const checkCount = (task.verifications || []).length;
+
+    return `<div class="simple-summary">
+      <div class="simple-status">
+        ${statusBadge(task.status)}
+        <span class="simple-status-text">${escapeHtml(friendly)}</span>
+      </div>
+      <p class="simple-line">${escapeHtml(line)}</p>
+      ${adopt ? `<p class="simple-line muted">에이전트 추천: ${escapeHtml(adopt.title)}</p>` : ""}
+      <p class="simple-line muted">확인한 자료 ${sourceCount}개 · 검토 ${checkCount}번 · 지금 단계: ${escapeHtml(task.stage_label || task.current_stage)}</p>
+      <div class="big-actions">
+        ${
+          task.status === "awaiting_approval"
+            ? `<button class="btn btn-approve" data-action="decide" data-decision="approve" type="button">승인하기</button>
+               <button class="btn btn-revision" data-action="decide" data-decision="revision" type="button">다시 검토</button>
+               <button class="btn btn-ghost" data-action="decide" data-decision="reject" type="button">그만두기</button>`
+            : canRun
+            ? `<button class="btn btn-primary" data-action="run" type="button">${task.status === "failed" ? "다시 해보기" : "계속하기"}</button>`
+            : ""
+        }
+      </div>
+    </div>`;
   }
 
   function renderDrawer(task) {
+    const briefBtn = $("#brief-btn");
+    if (briefBtn) briefBtn.hidden = !("speechSynthesis" in window);
     $("#drawer-eyebrow").textContent = `${escapeHtml(task.id)} · ${escapeHtml(task.orchestrator || "personal-agent-orchestrator")}`;
     $("#drawer-title").textContent = task.title;
-    const canRun = !["awaiting_approval", "approved", "rejected", "running"].includes(task.status);
     const body = $("#drawer-body");
     body.innerHTML = `
-      <div class="drawer-meta">
-        ${statusBadge(task.status)}
-        <span class="domain-chip">${escapeHtml(DOMAIN_LABEL[task.domain] || task.domain)}</span>
-        <span class="domain-chip">${escapeHtml(TYPE_LABEL[task.task_type] || task.task_type)}</span>
-        <span class="domain-chip">${escapeHtml(task.priority)}</span>
-        <span class="domain-chip">${escapeHtml(task.engine)} engine</span>
-        <span class="muted small">갱신 ${escapeHtml(fmtDate(task.updated_at))}</span>
-        ${canRun ? `<button class="btn btn-sm" data-action="run" type="button" style="margin-left:auto">${task.status === "failed" ? "실패 지점부터 재개" : "파이프라인 실행"}</button>` : ""}
-      </div>
+      ${simpleSummary(task)}
       ${task.error ? `<div class="drawer-section" style="border-color:rgba(255,127,143,.35)"><p class="muted small" style="color:var(--red)">${escapeHtml(task.error)}</p></div>` : ""}
-      <div class="drawer-section">
-        <div class="section-head"><h3>파이프라인</h3><span class="section-kicker">${escapeHtml(task.stage_label || "")} · 확신도 ${pct(task.confidence)}</span></div>
-        ${pipelineStrip(task)}
-        <div style="margin-top:14px">${renderTimeline(task)}</div>
-      </div>
-      ${approvalSection(task)}
-      ${evidenceSection(task)}
-      ${planSection(task)}
-      ${proposalSection(task)}
-      ${verificationSection(task)}
-      ${scenarioSection(task)}
-      ${impactSection(task)}
+      <details class="tech-view" id="tech-view">
+        <summary>상세 기술 보기 (Technical View) — 근거·점수·파이프라인</summary>
+        <div class="tech-body">
+          <div class="drawer-meta">
+            <span class="domain-chip">${escapeHtml(DOMAIN_LABEL[task.domain] || task.domain)}</span>
+            <span class="domain-chip">${escapeHtml(TYPE_LABEL[task.task_type] || task.task_type)}</span>
+            <span class="domain-chip">${escapeHtml(task.priority)}</span>
+            <span class="domain-chip">${escapeHtml(task.engine)} engine</span>
+            <span class="muted small">확신도 ${pct(task.confidence)} · 갱신 ${escapeHtml(fmtDate(task.updated_at))}</span>
+          </div>
+          <div class="drawer-section">
+            <div class="section-head"><h3>파이프라인</h3><span class="section-kicker">${escapeHtml(task.stage_label || "")} · 확신도 ${pct(task.confidence)}</span></div>
+            ${pipelineStrip(task)}
+            <div style="margin-top:14px">${renderTimeline(task)}</div>
+          </div>
+          ${evidenceSection(task)}
+          ${planSection(task)}
+          ${proposalSection(task)}
+          ${verificationSection(task)}
+          ${scenarioSection(task)}
+          ${impactSection(task)}
+          ${decisionRecord(task)}
+        </div>
+      </details>
     `;
   }
 
@@ -771,11 +951,20 @@
   async function decide(decision) {
     const task = state.currentTask;
     if (!task) return;
-    const note = ($("#approval-note") || {}).value || "";
+    let note = ($("#approval-note") || {}).value || "";
     if ((decision === "reject" || decision === "revision") && note.trim().length < 2) {
-      toast("거절 또는 수정 요청에는 사유를 2자 이상 적어 주세요.", "error");
-      $("#approval-note")?.focus();
-      return;
+      const answer = window.prompt(
+        decision === "revision"
+          ? "어떻게 다시 해볼까요? 이유를 한 줄로 적어 주세요."
+          : "왜 그만둘까요? 이유를 한 줄로 적어 주세요.",
+        ""
+      );
+      if (answer === null) return;
+      note = answer.trim();
+      if (note.length < 2) {
+        toast("이유를 2자 이상 적어 주세요.", "error");
+        return;
+      }
     }
     const labels = { approve: "승인", reject: "거절", revision: "수정 요청" };
     if (!window.confirm(`이 과업을 ${labels[decision]}할까요?`)) return;
@@ -810,6 +999,137 @@
     }
   }
 
+  // ---------------------------------------------------------------- voice
+  const voice = { recognition: null, listening: false, target: "dialog" };
+
+  function setupVoice() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const button = $("#voice-task-btn");
+    if (!SpeechRecognition) {
+      if (button) {
+        button.hidden = true;
+        button.title = "이 브라우저는 음성 입력을 지원하지 않습니다. 직접 입력해 주세요.";
+      }
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.lang = "ko-KR";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.addEventListener("start", () => {
+      voice.listening = true;
+      button?.classList.add("is-listening");
+      button && (button.innerHTML = '<span aria-hidden="true">🎙</span> 듣는 중…');
+    });
+    recognition.addEventListener("end", () => {
+      voice.listening = false;
+      button?.classList.remove("is-listening");
+      button && (button.innerHTML = '<span aria-hidden="true">🎙</span> 음성');
+    });
+    recognition.addEventListener("result", (event) => {
+      const transcript = Array.from(event.results || [])
+        .map((result) => result[0]?.transcript || "")
+        .join(" ")
+        .trim();
+      if (!transcript) return;
+      if (voice.target === "quick") {
+        const quick = $("#quick-task-input");
+        if (quick) quick.value = transcript.slice(0, 240);
+        toast("말한 내용을 적었어요. “시작하기”를 눌러 주세요.", "ok");
+        return;
+      }
+      const title = $("#field-title");
+      const description = $("#field-description");
+      if (title && !title.value.trim()) {
+        title.value = transcript.slice(0, 80);
+      } else if (description) {
+        description.value = `${description.value ? `${description.value} ` : ""}${transcript}`;
+      }
+      toast("음성 입력을 반영했습니다. 필요하면 다듬어 주세요.", "ok");
+    });
+    recognition.addEventListener("error", (event) => {
+      const messages = {
+        "not-allowed": "마이크 권한이 거부되었습니다. 브라우저 설정에서 허용해 주세요.",
+        "no-speech": "음성이 감지되지 않았습니다. 다시 시도해 주세요.",
+        network: "음성 인식 네트워크가 없습니다. 오프라인에서는 직접 입력해 주세요.",
+        aborted: "",
+      };
+      const message = messages[event.error];
+      if (message) toast(message, "error");
+    });
+    voice.recognition = recognition;
+    if (button) button.hidden = false;
+  }
+
+  function startVoiceTask(target = "dialog") {
+    voice.target = target;
+    if (!voice.recognition) {
+      toast("이 브라우저는 음성 입력을 지원하지 않습니다. 직접 입력해 주세요.", "error");
+      return;
+    }
+    if (target === "dialog") {
+      const dialog = $("#task-dialog");
+      if (!dialog.open) dialog.showModal();
+    }
+    try {
+      voice.recognition.start();
+      setTimeout(() => {
+        if (target === "quick") $("#quick-task-input")?.focus();
+        else $("#field-description")?.focus();
+      }, 120);
+    } catch {
+      toast("이미 음성을 듣고 있습니다.", "error");
+    }
+  }
+
+  function buildBriefing(task) {
+    const verifications = task.verifications || [];
+    const proposalCheck = [...verifications].reverse().find((item) => item.stage === "proposal");
+    const finalCheck = [...verifications].reverse().find((item) => item.stage === "final");
+    const analysis = task.scenario_analysis;
+    const impact = task.future_impact;
+    const parts = [
+      `${task.title}.`,
+      `현재 상태는 ${STATUS_LABEL[task.status] || task.status}, ${task.stage_label || task.current_stage} 단계입니다.`,
+    ];
+    if (task.confidence) parts.push(`전체 확신도 ${pct(task.confidence)}.`);
+    if (proposalCheck) parts.push(`생성 검증 ${pct(proposalCheck.score)}, ${proposalCheck.verdict === "pass" ? "통과" : proposalCheck.verdict}.`);
+    if (finalCheck) parts.push(`최종 검증 ${pct(finalCheck.score)}.`);
+    if (analysis && analysis.recommendations && analysis.recommendations.length) {
+      const adopt = analysis.recommendations.find((rec) => rec.recommendation_type === "adopt");
+      if (adopt) parts.push(`권고는 ${adopt.title}입니다.`);
+    }
+    if (impact) {
+      parts.push(
+        `장기 영향은 100점 만점에 ${Math.round(Number(impact.overall_score || 0))}점, ${IMPACT_LABEL[impact.impact_type] || impact.impact_type}입니다.`
+      );
+    }
+    if (task.status === "awaiting_approval") {
+      parts.push("사람의 승인을 기다리고 있습니다. 승인, 수정 요청, 거절 중에서 선택해 주세요.");
+    }
+    if (task.status === "failed" && task.error) parts.push(`실패 사유는 ${task.error}입니다.`);
+    const sourceCount = analysis && analysis.sources ? analysis.sources.length : (task.evidence || []).length;
+    parts.push(`인용된 출처는 ${sourceCount}건이며, 출처와 근거 추적 목록에서 확인할 수 있습니다.`);
+    return parts.join(" ");
+  }
+
+  function speakBriefing(task) {
+    if (!task) return;
+    if (!("speechSynthesis" in window)) {
+      toast("이 브라우저는 음성 합성을 지원하지 않습니다.", "error");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(buildBriefing(task));
+    utterance.lang = "ko-KR";
+    utterance.rate = 1.02;
+    utterance.pitch = 1;
+    window.speechSynthesis.speak(utterance);
+    toast("음성 브리핑을 재생합니다.", "ok");
+  }
+
   // ---------------------------------------------------------------- events
   function switchView(name) {
     $$(".view").forEach((view) => view.classList.add("is-hidden"));
@@ -830,6 +1150,18 @@
       $("#task-dialog").showModal();
       setTimeout(() => $("#field-title").focus(), 30);
     });
+
+    $("#voice-task-btn")?.addEventListener("click", startVoiceTask);
+    $("#brief-btn")?.addEventListener("click", () => speakBriefing(state.currentTask));
+    $("#quick-voice-btn")?.addEventListener("click", () => startVoiceTask("quick"));
+    $("#quick-submit")?.addEventListener("click", quickCreate);
+    $("#quick-task-input")?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        quickCreate();
+      }
+    });
+    setupVoice();
 
     $$("[data-close-dialog]").forEach((node) =>
       node.addEventListener("click", () => $("#task-dialog").close())
@@ -902,6 +1234,9 @@
         if (kind === "run") runCurrent();
         if (kind === "decide") decide(action.dataset.decision);
         if (kind === "copy") copyActiveArtifact();
+        if (kind === "brief") speakBriefing(state.currentTask);
+        if (kind === "quick-approve") quickApprove(action.dataset.id);
+        if (kind === "quick-review") quickReview(action.dataset.id);
         if (kind === "artifact") {
           state.activeArtifact = Number(action.dataset.index);
           if (state.currentTask) renderDrawer(state.currentTask);

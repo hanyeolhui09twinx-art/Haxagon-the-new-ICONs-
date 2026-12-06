@@ -58,6 +58,10 @@
         <div class="topbar-actions">
           <span class="env-badge" id="sovereign-badge">sovereign · local-first</span>
           <span class="env-badge" id="env-badge">offline · sqlite</span>
+          <button class="btn btn-ghost voice-btn" id="voice-task-btn" type="button" hidden
+                  title="음성으로 과업 만들기 (Web Speech API)" aria-label="음성으로 과업 만들기">
+            <span aria-hidden="true">🎙</span> 음성
+          </button>
           <button class="btn btn-primary" id="new-task-btn" type="button">
             <span aria-hidden="true">＋</span> 새 과업
           </button>
@@ -75,6 +79,32 @@
 
       <!-- Dashboard ---------------------------------------------------- -->
       <section class="view" id="view-dashboard">
+        <div class="quick-start" id="quick-start">
+          <h2>무엇을 도와드릴까요?</h2>
+          <p class="quick-sub">하고 싶은 일을 그대로 적어 주세요. 어려운 설정은 필요 없어요.</p>
+          <div class="quick-row">
+            <label class="sr-only" for="quick-task-input">하고 싶은 일</label>
+            <input id="quick-task-input" class="quick-input" type="text" autocomplete="off"
+                   placeholder="예: 가게 예약을 관리하는 앱을 만들고 싶어요" maxlength="240" />
+            <button class="btn btn-ghost big-btn" id="quick-voice-btn" type="button"
+                    title="말로 입력하기" aria-label="말로 입력하기">
+              <span aria-hidden="true">🎙</span>
+            </button>
+            <button class="btn btn-primary big-btn" id="quick-submit" type="button">시작하기</button>
+          </div>
+          <p class="quick-hint">말로 해도 됩니다. 버튼을 누르고 천천히 이야기하세요.</p>
+        </div>
+
+        <div class="panel todo-panel" id="todo-panel" hidden>
+          <div class="panel-head">
+            <div>
+              <h2>확인해 주세요</h2>
+              <p class="muted">에이전트가 다 준비했어요. 맞으면 “승인하기”를 눌러 주세요.</p>
+            </div>
+          </div>
+          <div class="todo-list" id="todo-list"></div>
+        </div>
+
         <div class="kpi-grid" id="kpi-grid">
           <article class="kpi-card" data-kpi="pending">
             <p class="kpi-label">승인 대기</p>
@@ -141,6 +171,23 @@
               <span class="switch"><input type="checkbox" id="contribution-toggle" /><span class="switch-track" aria-hidden="true"></span></span>
             </label>
           </div>
+        </div>
+
+        <div class="panel compound-panel" id="compound-panel">
+          <div class="panel-head">
+            <div>
+              <h2>복리와 관성 <span class="pill">evidence cache · task memory</span></h2>
+              <p class="muted">과업이 끝날 때마다 근거 캐시와 과업 메모리가 두터워집니다. 다음 결정은 같은 맥락에서 더 빠르고 저렴하게 시작합니다. 락인이 아니라 축적입니다.</p>
+            </div>
+            <span class="section-kicker">COMPOUNDING</span>
+          </div>
+          <div class="compound-grid">
+            <div class="compound-metric"><span class="compound-value" id="compound-decided">–</span><span class="compound-label">결정이 끝난 과업</span></div>
+            <div class="compound-metric"><span class="compound-value" id="compound-reused">–</span><span class="compound-label">재사용된 근거</span></div>
+            <div class="compound-metric"><span class="compound-value" id="compound-cache">–</span><span class="compound-label">캐시 히트</span></div>
+            <div class="compound-metric"><span class="compound-value" id="compound-score">–</span><span class="compound-label">평균 검증 점수</span></div>
+          </div>
+          <p class="muted small compound-note">범용성: 빌더·창업자·CTO의 코딩·시장 판단에서 먼저 검증하지만, <strong>과업 → 근거 → 시나리오 → 검증 → 승인</strong> 엔진은 채용·계약·투자·구매처럼 되돌리기 어려운 어떤 개인·비즈니스 결정에도 그대로 적용됩니다.</p>
         </div>
 
         <div class="panel">
@@ -211,6 +258,21 @@
             </div>
           </div>
           <div class="asi-grid" id="asi-grid"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>퍼스널 에이전트 연속성</h2>
+              <p class="muted">매번 낯선 프롬프트를 받는 도구가 아니라, 같은 사람을 계속 담당하는 에이전트입니다.</p>
+            </div>
+            <span class="pill">continuity</span>
+          </div>
+          <ul class="principle-list">
+            <li>세션이 바뀌어도 과업·근거·검증·결정이 SQLite에 남아 이어집니다.</li>
+            <li>같은 도메인의 선행 승인·거절·검증 점수가 다음 과업의 근거로 자동 편입됩니다.</li>
+            <li>음성으로 지시하고(🎙), 음성으로 승인 브리핑을 들을 수 있습니다(🔊).</li>
+            <li>모든 인용은 출처 목록으로 추적됩니다 — 기억이 틀렸는지 사용자가 직접 확인할 수 있습니다.</li>
+          </ul>
         </div>
         <div class="panel">
           <div class="panel-head"><h2>설계 원칙</h2></div>
@@ -305,7 +367,13 @@
         <p class="eyebrow" id="drawer-eyebrow">TASK PIPELINE</p>
         <h2 id="drawer-title">과업</h2>
       </div>
-      <button class="icon-btn" id="drawer-close" type="button" aria-label="상세 닫기">✕</button>
+      <div class="drawer-head-actions">
+        <button class="btn btn-sm btn-ghost" id="brief-btn" type="button" hidden
+                title="이 과업을 음성으로 요약해 듣기" aria-label="음성 브리핑">
+          <span aria-hidden="true">🔊</span> 브리핑
+        </button>
+        <button class="icon-btn" id="drawer-close" type="button" aria-label="상세 닫기">✕</button>
+      </div>
     </div>
     <div class="drawer-body" id="drawer-body">
       <p class="muted">불러오는 중…</p>
