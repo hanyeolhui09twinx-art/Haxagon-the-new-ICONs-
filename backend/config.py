@@ -52,6 +52,14 @@ class Settings:
         self.min_scenarios: int = 2
         self.max_scenarios: int = 4
 
+        # --- public URL (SEO: robots.txt / sitemap.xml) -------------------
+        # Explicit PUBLIC_BASE_URL wins. On Render the platform injects
+        # RENDER_EXTERNAL_URL, so a blueprint deploy needs no extra input.
+        self.public_base_url: str = (
+            os.getenv("PUBLIC_BASE_URL", "").strip()
+            or os.getenv("RENDER_EXTERNAL_URL", "").strip()
+        ).rstrip("/")
+
         # --- misc ---------------------------------------------------------
         self.cors_origins: list[str] = [
             origin.strip()

@@ -1,0 +1,51 @@
+# Render Blueprint — public web deployment of HAXAGON Control Tower.
+#
+# One-click deploy:
+#   https://render.com/deploy?repo=https://github.com/hanyeolhui09twinx-art/Haxagon-the-new-ICONs-
+#
+# The service builds from the repository's own Dockerfile, so Render runs the
+# exact image that `docker compose up` builds locally. No secret is required:
+# with HAXAGON_LLM_PROVIDER=none the engine works fully offline (deterministic
+# local engine, SQLite only, no outbound calls).
+
+services:
+  - type: web
+    name: haxagon-control-tower
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    branch: main
+    plan: free # free instance: $0, sleeps after 15 min idle, ephemeral disk
+    region: singapore
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+
+    envVars:
+      # SQLite lives on /data (the image already creates and owns it).
+      - key: HAXAGON_DB_PATH
+        value: /data/haxagon.db
+      # Run the evidence → proposal → verification pipeline on task creation.
+      - key: HAXAGON_AUTO_RUN
+        value: "true"
+      # Local engine only; no LLM endpoint is contacted and no key is needed.
+      - key: HAXAGON_LLM_PROVIDER
+        value: none
+      # PUBLIC_BASE_URL is optional: Render injects RENDER_EXTERNAL_URL and
+      # /robots.txt and /sitemap.xml already use it. Set it only for a
+      # custom domain:
+      # - key: PUBLIC_BASE_URL
+      #   value: https://haxagon.example.com
+      # Only for an OpenAI-compatible endpoint (optional, BYOK):
+      # - key: HAXAGON_LLM_API_KEY
+      #   sync: false
+
+    # --- persistence (optional, paid plan) ---------------------------
+    # A Free instance has an ephemeral filesystem: haxagon.db is reset on
+    # every deploy, restart, or idle spin-down. To keep tasks, evidence and
+    # approvals across deploys, switch to the Starter plan (paid) and
+    # uncomment the two fields below, replacing `plan: free` above:
+    # plan: starter
+    # disk:
+    #   name: haxagon-data
+    #   mountPath: /data
+    #   sizeGB: 1

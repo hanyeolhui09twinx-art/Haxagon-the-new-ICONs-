@@ -11,10 +11,11 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .config import settings
@@ -23,6 +24,40 @@ from .routers import scenario_analysis_router, system_router, tasks_router
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 INDEX_FILE = STATIC_DIR / "index.html"
+
+
+def public_base_url(request: Request) -> str:
+    """Absolute origin for crawler-facing files.
+
+    Order: ``PUBLIC_BASE_URL`` (or Render's ``RENDER_EXTERNAL_URL``) first,
+    then the request origin (which honours proxy headers), so the same build
+    emits correct URLs on a laptop, in Docker and on a hosted platform.
+    """
+    if settings.public_base_url:
+        return settings.public_base_url
+    return str(request.base_url).rstrip("/")
+
+
+ROBOTS_TXT = """User-agent: *
+Allow: /
+
+# The API and the interactive API docs are not landing pages.
+Disallow: /api/
+Disallow: /docs
+Disallow: /redoc
+
+Sitemap: {base}/sitemap.xml
+"""
+
+SITEMAP_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>{base}/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>
+"""
 
 
 @asynccontextmanager
@@ -69,6 +104,23 @@ def create_app() -> FastAPI:
     @app.get("/manifest.webmanifest", include_in_schema=False)
     def manifest() -> FileResponse:
         return FileResponse(STATIC_DIR / "manifest.webmanifest", media_type="application/manifest+json")
+
+    @app.get("/robots.txt", include_in_schema=False)
+    def robots(request: Request) -> PlainTextResponse:
+        """Crawl policy: the Control Tower landing page is public."""
+        return PlainTextResponse(
+            ROBOTS_TXT.format(base=public_base_url(request)),
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+
+    @app.get("/sitemap.xml", include_in_schema=False)
+    def sitemap(request: Request) -> Response:
+        """Single canonical page: the Control Tower UI at ``/``."""
+        return Response(
+            SITEMAP_XML.format(base=xml_escape(public_base_url(request))),
+            media_type="application/xml",
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
 
     return app
 

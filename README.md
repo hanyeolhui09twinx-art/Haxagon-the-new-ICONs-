@@ -147,7 +147,7 @@ backend/
     sovereignty_service.py 주권·기여 설정
   routers/                 tasks, scenario_analysis, system
   static/                  Control Tower UI (의존성 없는 HTML/CSS/JS)
-tests/                     53개 테스트
+tests/                     74개 테스트
 docs/ARCHITECTURE.md       상태 머신·재개 규칙·계약 상세
 Dockerfile · docker-compose.yml · run_offline.sh · run_offline.bat
 docs/ENTERPRISE.md      기업 도입 체크리스트 (감사·통합·보안·백업)
@@ -205,6 +205,49 @@ docker run -d -p 8000:8000 -v haxagon_data:/data haxagon:1.0.0
 
 > 호스팅 계정 개설·결제는 사용자(또는 보호자)의 몫입니다. 이 저장소는 배포 설정만 제공합니다.
 
+### 4) 1-Click 웹 배포 (Render) & Google Search Console
+
+저장소 루트의 `render.yaml`(Render Blueprint)로 Docker 이미지를 그대로 웹에 올립니다.
+
+**배포 URL** — 아래 링크를 열고 Render 계정으로 GitHub를 연결한 뒤 **Apply**만 누르면 됩니다.
+
+https://render.com/deploy?repo=https://github.com/hanyeolhui09twinx-art/Haxagon-the-new-ICONs-
+
+`render.yaml`이 자동으로 설정하는 것:
+
+| 항목 | 값 |
+|---|---|
+| 런타임 | `runtime: docker` (저장소의 `Dockerfile` 그대로 빌드) |
+| 플랜 | `free` (카드 등록 없이 $0) · `starter`로 올리면 상시 구동 |
+| 리전 | `singapore` (한국에서 가장 가까운 리전) |
+| 헬스체크 | `GET /api/health` |
+| 환경변수 | `HAXAGON_DB_PATH=/data/haxagon.db`, `HAXAGON_AUTO_RUN=true`, `HAXAGON_LLM_PROVIDER=none` |
+| 자동 배포 | `main` 브랜치 커밋 시 |
+
+배포가 끝나면 `https://<서비스이름>.onrender.com` 주소가 나옵니다. Render가 넣어 주는
+`RENDER_EXTERNAL_URL`을 읽어 `/robots.txt`와 `/sitemap.xml`이 그 주소로 자동 생성되므로
+따로 설정할 값은 없습니다. 커스텀 도메인을 붙였다면 `PUBLIC_BASE_URL`만 지정하세요.
+
+> **알아 둘 제약 (Free 플랜)**
+> - 15분간 요청이 없으면 잠들고, 다음 접속 때 약 1분간 깨어납니다.
+> - 파일시스템이 휘발성이라 **재배포·재시작·잠들기 때마다 SQLite 데이터가 초기화됩니다.**
+>   과업·근거·승인 기록을 계속 보관하려면 `render.yaml`의 주석 안내대로 `plan: starter`와
+>   `/data` 디스크를 켜세요(유료).
+> - v1에는 자체 로그인이 없어 **주소를 아는 누구나 과업 목록을 볼 수 있습니다.** 공개 데모로만
+>   쓰고, 개인정보·민감정보는 입력하지 마세요.
+
+**Google Search Console 등록 (색인 요청)**
+
+1. https://search.google.com/search-console 에서 **속성 추가 → URL 접두어**에 배포 주소를 넣습니다.
+   (커스텀 도메인이면 **도메인** 속성 + DNS TXT 레코드가 더 깔끔합니다.)
+2. 소유 확인에서 **HTML 태그** 방식을 고르면 `<meta name="google-site-verification" ...>` 한 줄이 나옵니다.
+   그 줄을 `backend/static/index.html`의 `<head>` 안에 붙이고 커밋→푸시하면 Render가 자동 재배포합니다.
+3. **Sitemaps**에 `sitemap.xml`을 제출합니다. `robots.txt`에는 이미 `Sitemap:` 줄이 있어
+   크롤러가 자동으로 찾습니다.
+4. **URL 검사**에 배포 주소를 넣고 **색인 생성 요청**을 누릅니다. 반영까지 보통 며칠 걸립니다.
+
+확인용 주소: `https://<서비스이름>.onrender.com/robots.txt`, `/sitemap.xml`.
+
 ## 기업 도입 (on-premise / private cloud)
 
 도입은 한 줄입니다.
@@ -234,12 +277,14 @@ cp .env.example .env && docker compose up -d --build
 | `HAXAGON_LLM_API_KEY` | 없음 | BYOK 키 |
 | `HAXAGON_LLM_MODEL` | `gpt-4o-mini` | 모델 이름 |
 | `HAXAGON_CORS_ORIGINS` | 없음 | 별도 프런트엔드용 CORS |
+| `PUBLIC_BASE_URL` | 없음 | `robots.txt`·`sitemap.xml`에 쓸 절대 주소. 미설정 시 `RENDER_EXTERNAL_URL` → 요청 주소 순으로 자동 사용 |
 
 ## API 요약
 
 | Method | Path | 설명 |
 |---|---|---|
 | GET | `/` | Control Tower UI |
+| GET | `/robots.txt` · `/sitemap.xml` | 크롤러용 색인 정책·사이트맵 |
 | GET | `/api/health` · `/api/stats` · `/api/meta` | 상태·통계·메타 |
 | GET | `/api/asi-modules` | 특화 ASI 구성과 명제 |
 | GET/PUT | `/api/sovereignty` | 로컬 우선·기여 토글 |
@@ -257,7 +302,7 @@ cp .env.example .env && docker compose up -d --build
 ```bash
 pip install -r requirements-dev.txt
 pytest -q
-# 69 passed
+# 74 passed
 ```
 
 테스트가 검증하는 것:
@@ -270,6 +315,7 @@ pytest -q
 - 출처 번호(`citation_index`)·`source_reference`·`observed_at`이 모든 근거에 있고, 시나리오·추천·영향 인용이 실제 출처를 가리키는지
 - 과업 메모리·Evidence Cache 재사용 지표가 실제로 쌓이는지
 - 주권 설정 기본값(기여 꺼짐·전송 없음)과 변경 지속성
+- `robots.txt`·`sitemap.xml`·OpenGraph 메타 태그가 크롤러·검색엔진 요구사항을 만족하는지
 
 ## 오픈소스 기반 vs 자체 개발
 
