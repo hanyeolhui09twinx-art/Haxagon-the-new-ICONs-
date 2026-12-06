@@ -1,0 +1,20 @@
+services:
+  haxagon:
+    build: .
+    image: haxagon:1.0.0
+    container_name: haxagon
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      # Keep this empty for a fully offline/local engine.
+      HAXAGON_LLM_PROVIDER: "none"
+      # HAXAGON_LLM_BASE_URL: "https://api.openai.com/v1"
+      # HAXAGON_LLM_API_KEY: "sk-..."
+      # HAXAGON_LLM_MODEL: "gpt-4o-mini"
+      HAXAGON_CORS_ORIGINS: ""
+    volumes:
+      - haxagon_data:/data
+
+volumes:
+  haxagon_data:

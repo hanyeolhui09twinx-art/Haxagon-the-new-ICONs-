@@ -1,0 +1,32 @@
+# --- runtime ---------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- local data (never commit a user's task memory) ------------------
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# --- secrets / local config ------------------------------------------
+.env
+.env.*
+!.env.example
+
+# --- build output ----------------------------------------------------
+dist/
+build/
+*.zip
+
+# --- editors / OS ----------------------------------------------------
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
