@@ -672,7 +672,7 @@
           ? `<div style="margin-top:12px"><p class="section-kicker">RISKS</p>${(proposal.risks || [])
               .map(
                 (risk) =>
-                  `<p class="muted small" style="margin-top:6px">· <strong style="color:#c3cbe0">${escapeHtml(risk.title)}</strong> (${escapeHtml(risk.severity)}) — ${escapeHtml(risk.mitigation)}</p>`
+                  `<p class="muted small" style="margin-top:6px">· <strong style="color:var(--text-strong)">${escapeHtml(risk.title)}</strong> (${escapeHtml(risk.severity)}) — ${escapeHtml(risk.mitigation)}</p>`
               )
               .join("")}</div>`
           : ""
@@ -944,7 +944,7 @@
     const body = $("#drawer-body");
     body.innerHTML = `
       ${simpleSummary(task)}
-      ${task.error ? `<div class="drawer-section" style="border-color:rgba(255,127,143,.35)"><p class="muted small" style="color:var(--red)">${escapeHtml(task.error)}</p></div>` : ""}
+      ${task.error ? `<div class="drawer-section" style="border-color:var(--red-soft); background:var(--red-soft)"><p class="muted small" style="color:var(--red)">${escapeHtml(task.error)}</p></div>` : ""}
       <details class="tech-view" id="tech-view">
         <summary>상세 기술 보기 (Technical View) — 근거·점수·파이프라인</summary>
         <div class="tech-body">

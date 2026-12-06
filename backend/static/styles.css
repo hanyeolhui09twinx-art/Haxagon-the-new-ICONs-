@@ -324,10 +324,12 @@ h1, h2, h3, p, ul, ol { margin: 0; }
 .sim-badge {
   font-size: 0.68rem; padding: 1px 7px; border-radius: 999px;
   color: var(--amber); background: var(--amber-soft); font-weight: 500;
+  white-space: nowrap;
 }
 .real-badge {
   font-size: 0.68rem; padding: 1px 7px; border-radius: 999px;
   color: var(--green); background: var(--green-soft); font-weight: 500;
+  white-space: nowrap;
 }
 
 /* Stat cards --------------------------------------------------------- */
@@ -708,7 +710,7 @@ h1, h2, h3, p, ul, ol { margin: 0; }
   border: 1px solid var(--border); border-radius: 12px;
   background: var(--surface-soft);
 }
-.evidence-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.evidence-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .evidence-title { font-size: 0.86rem; font-weight: 500; color: var(--text-strong); }
 .evidence-source { font-size: 0.74rem; color: var(--muted-2); }
 .evidence-excerpt { font-size: 0.8rem; color: var(--muted); }
