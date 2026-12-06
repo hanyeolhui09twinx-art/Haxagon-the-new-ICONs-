@@ -29,8 +29,7 @@ if not exist ".venv" (
 )
 
 call .venv\Scripts\activate.bat
-python -m pip install --quiet --upgrade pip
-python -m pip install --quiet -r requirements.txt
+python -m pip install --quiet --disable-pip-version-check -r requirements.txt
 
 if "%HAXAGON_DB_PATH%"=="" set "HAXAGON_DB_PATH=%CD%\data\haxagon.db"
 

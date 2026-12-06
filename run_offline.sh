@@ -22,8 +22,7 @@ fi
 
 # shellcheck disable=SC1091
 . .venv/bin/activate
-python -m pip install --quiet --upgrade pip
-python -m pip install --quiet -r requirements.txt
+python -m pip install --quiet --disable-pip-version-check -r requirements.txt
 
 export HAXAGON_DB_PATH="${HAXAGON_DB_PATH:-$PWD/data/haxagon.db}"
 mkdir -p "$(dirname "$HAXAGON_DB_PATH")"
