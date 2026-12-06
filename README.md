@@ -341,7 +341,7 @@ cp .env.example .env && docker compose up -d --build
 ```bash
 pip install -r requirements-dev.txt
 pytest -q
-# 79 passed
+# 87 passed
 ```
 
 테스트가 검증하는 것:
@@ -356,6 +356,7 @@ pytest -q
 - 주권 설정 기본값(기여 꺼짐·전송 없음)과 변경 지속성
 - 자율성 수준(Approval Policy)이 저장되고, `always_confirm`에서는 작업이 확인을 기다린 뒤 실행되는지
 - `robots.txt`·`sitemap.xml`·OpenGraph 메타 태그가 크롤러·검색엔진 요구사항을 만족하는지
+- 창립 헌장의 다섯 문장이 문서·README·`상세·설정` 화면에서 어긋나지 않고, 지키지 못한 부분도 함께 적혀 있는지
 
 ## 오픈소스 기반 vs 자체 개발
 
