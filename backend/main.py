@@ -25,6 +25,12 @@ from .routers import scenario_analysis_router, system_router, tasks_router
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 INDEX_FILE = STATIC_DIR / "index.html"
 
+# Google Search Console "HTML file" ownership verification. Google fetches this
+# exact path at the site root and compares the body byte-for-byte, so the file
+# under ``static/`` is the single source of truth and is served unchanged.
+GOOGLE_VERIFICATION_PATH = "/google359d76d517f13dd8.html"
+GOOGLE_VERIFICATION_FILE = STATIC_DIR / "google359d76d517f13dd8.html"
+
 
 def public_base_url(request: Request) -> str:
     """Absolute origin for crawler-facing files.
@@ -104,6 +110,19 @@ def create_app() -> FastAPI:
     @app.get("/manifest.webmanifest", include_in_schema=False)
     def manifest() -> FileResponse:
         return FileResponse(STATIC_DIR / "manifest.webmanifest", media_type="application/manifest+json")
+
+    @app.get(GOOGLE_VERIFICATION_PATH, include_in_schema=False)
+    def google_site_verification() -> FileResponse:
+        """Search Console HTML-file verification at the site root.
+
+        The response is the verification file itself (53 bytes, no added
+        markup or newline), which is what Google's checker expects.
+        """
+        return FileResponse(
+            GOOGLE_VERIFICATION_FILE,
+            media_type="text/html",
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
 
     @app.get("/robots.txt", include_in_schema=False)
     def robots(request: Request) -> PlainTextResponse:

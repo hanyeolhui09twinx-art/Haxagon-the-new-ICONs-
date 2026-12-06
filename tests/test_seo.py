@@ -13,6 +13,10 @@ from backend.config import settings
 
 SITEMAP_NS = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
 
+GOOGLE_VERIFICATION_FILE = "/google359d76d517f13dd8.html"
+GOOGLE_VERIFICATION_TOKEN = "XlAa48WYfZkCrmX5huAj8iodhlfpGtWDDXCEKSPCGQw"
+GOOGLE_VERIFICATION_BODY = "google-site-verification: google359d76d517f13dd8.html"
+
 
 class _HeadParser(HTMLParser):
     """Collect <title> and every <meta> tag keyed by name/property/http-equiv."""
@@ -106,3 +110,19 @@ def test_landing_page_has_seo_and_opengraph_metadata(client):
     assert head.meta["og:type"] == "website"
     assert head.meta["og:description"]
     assert head.meta["og:site_name"]
+
+
+def test_landing_page_carries_google_site_verification_meta(client):
+    head = _parse_head(client.get("/").text)
+    assert head.meta["google-site-verification"] == GOOGLE_VERIFICATION_TOKEN
+
+
+def test_google_site_verification_file_is_served_at_the_site_root(client):
+    response = client.get(GOOGLE_VERIFICATION_FILE)
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    # Google compares the body, so it must arrive byte-for-byte: no HTML wrapper,
+    # no added metadata and no trailing newline.
+    assert response.text == GOOGLE_VERIFICATION_BODY
+    assert response.content == GOOGLE_VERIFICATION_BODY.encode("utf-8")
