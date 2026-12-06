@@ -112,3 +112,16 @@ def test_sovereignty_defaults_and_update(client):
 def test_sovereignty_rejects_unknown_fields(client):
     response = client.put("/api/sovereignty", json={"upload_everything": True})
     assert response.status_code == 422
+
+
+def test_task_export_is_portable(client, sample_task_payload):
+    task = client.post("/api/tasks", json=sample_task_payload).json()["task"]
+    response = client.get(f"/api/tasks/{task['id']}/export")
+    assert response.status_code == 200
+    assert "attachment" in response.headers["content-disposition"]
+    body = response.json()
+    assert body["schema"] == "haxagon.task.v1"
+    assert body["task"]["id"] == task["id"]
+    assert body["task"]["evidence"][0]["source_reference"]
+    assert body["task"]["scenario_analysis"]["sources"]
+    assert body["task"]["stage_log"][0]["asi_id"]
