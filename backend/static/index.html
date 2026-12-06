@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>HAXAGON Control Tower</title>
+  <meta name="description" content="Personal AI Agent orchestrating specialized ASI modules: Coding, Verification, Industry Intelligence, Future Impact, Governance." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="주요 탐색">
+      <a class="brand" href="/" aria-label="HAXAGON 홈">
+        <span class="hex-logo" aria-hidden="true">
+          <svg viewBox="0 0 48 48" role="img" aria-label="HAXAGON 로고">
+            <path d="M24 3 42.5 13.5v21L24 45 5.5 34.5v-21L24 3Z" fill="none" stroke="currentColor" stroke-width="2.2"/>
+            <path d="M17 16v16M31 16v16M17 24h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>HAXAGON</strong>
+          <small>Control Tower</small>
+        </span>
+      </a>
+
+      <nav class="nav">
+        <button class="nav-item is-active" data-nav="dashboard" type="button">
+          <span class="nav-dot" aria-hidden="true"></span> 대시보드
+        </button>
+        <button class="nav-item" data-nav="tasks" type="button">
+          <span class="nav-dot" aria-hidden="true"></span> 과업
+        </button>
+        <button class="nav-item" data-nav="asi" type="button">
+          <span class="nav-dot" aria-hidden="true"></span> 특화 ASI
+        </button>
+      </nav>
+
+      <div class="sidebar-card">
+        <p class="sidebar-thesis">특화 ASI의 결합이<br />하나의 지능이 된다.</p>
+        <p class="sidebar-sub">Personal AI Agent<br />× Specialized ASI = AGI</p>
+      </div>
+
+      <div class="engine-status" id="engine-status" aria-live="polite">
+        <span class="pulse" aria-hidden="true"></span>
+        <span id="engine-text">엔진 확인 중…</span>
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">PERSONAL AI AGENT ORCHESTRATOR</p>
+          <h1 class="page-title" id="page-title">Control Tower</h1>
+        </div>
+        <div class="topbar-actions">
+          <span class="env-badge" id="sovereign-badge">sovereign · local-first</span>
+          <span class="env-badge" id="env-badge">offline · sqlite</span>
+          <button class="btn btn-primary" id="new-task-btn" type="button">
+            <span aria-hidden="true">＋</span> 새 과업
+          </button>
+        </div>
+      </header>
+
+      <section class="thesis-banner" aria-label="핵심 명제">
+        <div class="thesis-mark" aria-hidden="true">AGI</div>
+        <div>
+          <strong>퍼스널 AI 에이전트가 특화 ASI를 지휘합니다.</strong>
+          <p>코딩 · 검증 · 산업 인텔리전스 · 미래 영향 · 거버넌스. 하나의 거대 모델이 아니라, 검증 가능한 전문화의 결합으로 과업을 완수합니다.</p>
+        </div>
+        <span class="thesis-formula">agent × ASI = AGI</span>
+      </section>
+
+      <!-- Dashboard ---------------------------------------------------- -->
+      <section class="view" id="view-dashboard">
+        <div class="kpi-grid" id="kpi-grid">
+          <article class="kpi-card" data-kpi="pending">
+            <p class="kpi-label">승인 대기</p>
+            <p class="kpi-value" id="kpi-pending">–</p>
+            <p class="kpi-hint">거버넌스 ASI가 대기 중</p>
+          </article>
+          <article class="kpi-card" data-kpi="active">
+            <p class="kpi-label">진행 중 과업</p>
+            <p class="kpi-value" id="kpi-active">–</p>
+            <p class="kpi-hint">에이전트가 처리 중</p>
+          </article>
+          <article class="kpi-card" data-kpi="proposals">
+            <p class="kpi-label">생성된 제안</p>
+            <p class="kpi-value" id="kpi-proposals">–</p>
+            <p class="kpi-hint">코딩 ASI 산출물</p>
+          </article>
+          <article class="kpi-card" data-kpi="reliability">
+            <p class="kpi-label">신뢰도 점수</p>
+            <p class="kpi-value" id="kpi-reliability">–</p>
+            <p class="kpi-hint" id="kpi-reliability-hint">승인률 × 검증 점수</p>
+          </article>
+        </div>
+
+        <div class="panel asi-panel">
+          <div class="panel-head">
+            <div>
+              <h2>특화 ASI 파이프라인</h2>
+              <p class="muted">퍼스널 에이전트가 각 단계를 전담 모듈로 라우팅합니다. 한 모듈이 자기 결과를 스스로 승인할 수 없습니다.</p>
+            </div>
+            <span class="pill" id="asi-summary-pill">5 modules</span>
+          </div>
+          <div class="asi-flow" id="asi-flow" aria-label="특화 ASI 모듈 목록"></div>
+          <div class="flow-rule" aria-hidden="true"></div>
+          <div class="flow-caption">
+            <span>근거</span><span>계획</span><span>생성</span><span>검증</span><span>산업 분석</span><span>장기 영향</span><span>최종 검증</span><span>승인</span>
+          </div>
+        </div>
+
+        <div class="panel sovereignty-panel" id="sovereignty-panel">
+          <div class="panel-head">
+            <div>
+              <h2>데이터 주권 <span class="pill">sovereign by design</span></h2>
+              <p class="muted">에이전트는 사용자의 것입니다. 과업·근거·결정은 이 기기의 SQLite 파일에만 남고, 핵심 루프는 토큰 과금 없이 무료로 돌아갑니다.</p>
+            </div>
+            <span class="section-kicker">LOCAL-FIRST</span>
+          </div>
+          <div class="sovereignty-grid">
+            <div class="sov-item">
+              <span class="sov-icon" aria-hidden="true">◆</span>
+              <div><strong>로컬 우선</strong><p class="small muted">클라우드 계정 없이 동작 · 벤더 종속 없음</p></div>
+              <span class="badge badge-approved">항상 켜짐</span>
+            </div>
+            <div class="sov-item">
+              <span class="sov-icon" aria-hidden="true">◇</span>
+              <div><strong>무과금 핵심 루프</strong><p class="small muted">토큰 페이월 없음 · 외부 API 선택 사항</p></div>
+              <span class="badge badge-approved">free</span>
+            </div>
+            <label class="sov-item sov-toggle" for="contribution-toggle">
+              <span class="sov-icon" aria-hidden="true">◎</span>
+              <div>
+                <strong>익명 검증 트레이스 기여 <span class="sim-badge">선택</span></strong>
+                <p class="small muted" id="contribution-note">기본값 꺼짐 · 이 버전은 어떤 데이터도 외부로 전송하지 않습니다.</p>
+              </div>
+              <span class="switch"><input type="checkbox" id="contribution-toggle" /><span class="switch-track" aria-hidden="true"></span></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>최근 과업</h2>
+              <p class="muted">클릭하면 전체 파이프라인과 승인 게이트를 확인할 수 있습니다.</p>
+            </div>
+            <button class="btn btn-ghost" data-nav="tasks" type="button">전체 보기</button>
+          </div>
+          <div class="task-table-wrap">
+            <table class="task-table">
+              <thead>
+                <tr><th scope="col">과업</th><th scope="col">상태</th><th scope="col">현재 단계</th><th scope="col">확신도</th><th scope="col">갱신</th></tr>
+              </thead>
+              <tbody id="recent-tasks">
+                <tr><td colspan="5" class="empty-cell">과업을 불러오는 중…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tasks -------------------------------------------------------- -->
+      <section class="view is-hidden" id="view-tasks">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>과업 목록</h2>
+              <p class="muted">모든 과업은 단계별 상태를 SQLite에 저장합니다. 중단되어도 마지막 완료 지점부터 재개합니다.</p>
+            </div>
+            <div class="filter-row" role="group" aria-label="상태 필터">
+              <button class="chip is-active" data-filter="" type="button">전체</button>
+              <button class="chip" data-filter="awaiting_approval" type="button">승인 대기</button>
+              <button class="chip" data-filter="approved" type="button">승인</button>
+              <button class="chip" data-filter="revision_requested" type="button">수정</button>
+              <button class="chip" data-filter="failed" type="button">실패</button>
+            </div>
+          </div>
+          <div class="task-table-wrap">
+            <table class="task-table">
+              <thead>
+                <tr><th scope="col">과업</th><th scope="col">도메인</th><th scope="col">상태</th><th scope="col">현재 단계</th><th scope="col">확신도</th><th scope="col">생성</th></tr>
+              </thead>
+              <tbody id="all-tasks">
+                <tr><td colspan="6" class="empty-cell">과업을 불러오는 중…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ASI ---------------------------------------------------------- -->
+      <section class="view is-hidden" id="view-asi">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>퍼스널 AI 에이전트</h2>
+              <p class="muted">단일 모델이 아니라, 각자의 판단을 가진 특화 ASI의 조합. 오케스트레이터는 순서와 상태만 소유합니다.</p>
+            </div>
+            <span class="pill">thesis</span>
+          </div>
+          <div class="agent-card">
+            <div class="agent-hex" aria-hidden="true">PA</div>
+            <div>
+              <h3 id="orchestrator-name">퍼스널 AI 에이전트</h3>
+              <p id="orchestrator-desc" class="muted"></p>
+            </div>
+          </div>
+          <div class="asi-grid" id="asi-grid"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>설계 원칙</h2></div>
+          <ul class="principle-list" id="principle-list"></ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- New task dialog ------------------------------------------------ -->
+  <dialog class="dialog" id="task-dialog" aria-labelledby="task-dialog-title">
+    <form id="task-form" method="dialog" class="dialog-form">
+      <div class="dialog-head">
+        <h2 id="task-dialog-title">새 과업 맡기기</h2>
+        <button class="icon-btn" type="button" data-close-dialog aria-label="닫기">✕</button>
+      </div>
+      <p class="muted small">에이전트가 근거를 모으고, 계획·생성·검증·산업 분석·장기 영향까지 처리한 뒤 사람의 승인을 기다립니다.</p>
+
+      <label class="field">
+        <span>과업 제목</span>
+        <input name="title" id="field-title" type="text" required minlength="3" maxlength="240" placeholder="예: JWT 로그인 기능 추가" />
+      </label>
+
+      <label class="field">
+        <span>설명</span>
+        <textarea name="description" id="field-description" rows="3" maxlength="8000" placeholder="무엇을, 어디에, 왜 만드는지 적어 주세요."></textarea>
+      </label>
+
+      <div class="field-grid">
+        <label class="field">
+          <span>도메인</span>
+          <select name="domain" id="field-domain">
+            <option value="general">일반</option>
+            <option value="backend">백엔드</option>
+            <option value="frontend">프런트엔드</option>
+            <option value="security">보안</option>
+            <option value="data">데이터</option>
+            <option value="automation">자동화</option>
+            <option value="platform">플랫폼</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>과업 유형</span>
+          <select name="task_type" id="field-task-type">
+            <option value="feature">기능 개발</option>
+            <option value="architecture">아키텍처 결정</option>
+            <option value="bugfix">버그 수정</option>
+            <option value="migration">마이그레이션</option>
+            <option value="research">리서치</option>
+            <option value="audit">감사</option>
+            <option value="automation">자동화</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>우선순위</span>
+          <select name="priority" id="field-priority">
+            <option value="normal">보통</option>
+            <option value="high">높음</option>
+            <option value="critical">긴급</option>
+            <option value="low">낮음</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="field">
+        <span>제약 조건 <small>(한 줄에 하나)</small></span>
+        <textarea name="constraints" id="field-constraints" rows="2" placeholder="예: 외부 인증 SaaS 사용 금지"></textarea>
+      </label>
+
+      <label class="field">
+        <span>성공 기준 <small>(한 줄에 하나)</small></span>
+        <textarea name="success_criteria" id="field-criteria" rows="2" placeholder="예: 잘못된 비밀번호는 401을 반환"></textarea>
+      </label>
+
+      <label class="check">
+        <input type="checkbox" name="auto_run" id="field-auto-run" checked />
+        <span>접수 즉시 파이프라인 실행</span>
+      </label>
+
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" type="button" data-close-dialog>취소</button>
+        <button class="btn btn-primary" type="submit" id="task-submit">에이전트에 맡기기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Task detail drawer --------------------------------------------- -->
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="drawer" id="task-drawer" aria-labelledby="drawer-title" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <p class="eyebrow" id="drawer-eyebrow">TASK PIPELINE</p>
+        <h2 id="drawer-title">과업</h2>
+      </div>
+      <button class="icon-btn" id="drawer-close" type="button" aria-label="상세 닫기">✕</button>
+    </div>
+    <div class="drawer-body" id="drawer-body">
+      <p class="muted">불러오는 중…</p>
+    </div>
+  </aside>
+
+  <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

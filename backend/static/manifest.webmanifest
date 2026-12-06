@@ -1,0 +1,16 @@
+{
+  "name": "HAXAGON Control Tower",
+  "short_name": "HAXAGON",
+  "description": "Personal AI Agent orchestrating specialized ASI modules for task-driven, evidence-first engineering.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070a12",
+  "theme_color": "#070a12",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
