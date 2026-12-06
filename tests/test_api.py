@@ -114,6 +114,42 @@ def test_sovereignty_rejects_unknown_fields(client):
     assert response.status_code == 422
 
 
+def test_autonomy_defaults_to_asking_only_when_needed(client):
+    body = client.get("/api/sovereignty").json()
+    assert body["autonomy"]["approval_policy"] == "ask_when_needed"
+
+
+def test_autonomy_policy_is_stored_locally(client):
+    updated = client.put("/api/sovereignty", json={"approval_policy": "always_confirm"}).json()
+    assert updated["autonomy"]["approval_policy"] == "always_confirm"
+    assert client.get("/api/sovereignty").json()["autonomy"]["approval_policy"] == "always_confirm"
+
+    back = client.put("/api/sovereignty", json={"approval_policy": "ask_when_needed"}).json()
+    assert back["autonomy"]["approval_policy"] == "ask_when_needed"
+
+
+def test_autonomy_rejects_unknown_policy(client):
+    response = client.put("/api/sovereignty", json={"approval_policy": "do_whatever"})
+    assert response.status_code == 422
+
+
+def test_always_confirm_waits_for_the_user_before_running(client, sample_task_payload):
+    client.put("/api/sovereignty", json={"approval_policy": "always_confirm"})
+    body = client.post("/api/tasks", json=sample_task_payload).json()
+    assert body["task"]["status"] == "pending"
+    assert "확인" in body["message"]
+
+    # An explicit tap on “계속하기” is the confirmation, so the run proceeds.
+    task_id = body["task"]["id"]
+    run = client.post(f"/api/tasks/{task_id}/run").json()
+    assert run["task"]["status"] == "awaiting_approval"
+
+
+def test_ask_when_needed_runs_straight_to_the_approval_gate(client, sample_task_payload):
+    body = client.post("/api/tasks", json=sample_task_payload).json()
+    assert body["task"]["status"] == "awaiting_approval"
+
+
 def test_task_export_is_portable(client, sample_task_payload):
     task = client.post("/api/tasks", json=sample_task_payload).json()["task"]
     response = client.get(f"/api/tasks/{task['id']}/export")

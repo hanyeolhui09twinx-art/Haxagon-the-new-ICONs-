@@ -213,12 +213,15 @@
   function renderEngine(meta) {
     const badge = $("#engine-text");
     const env = $("#env-badge");
+    const note = $("#engine-note");
     if (meta.llm_enabled) {
-      badge.textContent = "하이브리드 엔진 · LLM 연결됨";
-      env.textContent = "hybrid · sqlite";
+      if (badge) badge.textContent = "LLM 연결됨";
+      if (env) env.textContent = "hybrid · sqlite";
+      if (note) note.textContent = "외부 LLM을 연결해 쓰고 있고, 기록은 이 기기에 남습니다.";
     } else {
-      badge.textContent = "오프라인 엔진 · 외부 의존 없음";
-      env.textContent = "offline · sqlite";
+      if (badge) badge.textContent = "오프라인 엔진";
+      if (env) env.textContent = "offline · sqlite";
+      if (note) note.textContent = "외부 API 없이 이 기기에서만 동작합니다.";
     }
   }
 
@@ -239,6 +242,36 @@
       badge.textContent = contribution.enabled
         ? "sovereign · opt-in flywheel"
         : "sovereign · local-first";
+    }
+
+    const autonomy = state_.autonomy || {};
+    const policy = autonomy.approval_policy || "ask_when_needed";
+    $$("input[name='approval-policy']").forEach((input) => {
+      input.checked = input.value === policy;
+    });
+    const policyPill = $("#autonomy-pill");
+    if (policyPill) {
+      policyPill.textContent = policy === "always_confirm" ? "항상 확인" : "필요할 때만";
+    }
+  }
+
+  async function setApprovalPolicy(policy) {
+    try {
+      const updated = await api("/api/sovereignty", {
+        method: "PUT",
+        body: JSON.stringify({ approval_policy: policy }),
+      });
+      state.sovereignty = updated;
+      renderSovereignty();
+      toast(
+        policy === "always_confirm"
+          ? "이제 일을 시작하기 전에 먼저 물어봅니다."
+          : "이제 필요한 순간에만 물어봅니다.",
+        "ok"
+      );
+    } catch (error) {
+      toast(error.message, "error");
+      renderSovereignty();
     }
   }
 
@@ -363,16 +396,24 @@
   }
 
   // ---------------------------------------------------------------- lists
-  function taskRow(task, columns) {
-    return `<tr data-task-id="${escapeHtml(task.id)}" tabindex="0">
-      <td><span class="task-title">${escapeHtml(task.title)}</span>
-        <span class="task-sub">${escapeHtml(TYPE_LABEL[task.task_type] || task.task_type)} · ${escapeHtml(task.id)}</span></td>
-      ${columns.includes("domain") ? `<td><span class="domain-chip">${escapeHtml(DOMAIN_LABEL[task.domain] || task.domain)}</span></td>` : ""}
-      <td>${statusBadge(task.status)}</td>
-      <td><span class="stage-chip">${escapeHtml(task.stage_label || STAGE_LABEL[task.current_stage] || task.current_stage)}</span></td>
-      <td>${confidenceCell(task.confidence)}</td>
-      <td class="muted small">${escapeHtml(columns.includes("domain") ? fmtDate(task.created_at) : fmtDate(task.updated_at))}</td>
-    </tr>`;
+  function taskRow(task, showDomain = false) {
+    const friendly = FRIENDLY_STATUS[task.status] || "진행 중이에요";
+    const domain = DOMAIN_LABEL[task.domain] || task.domain;
+    const sub = showDomain
+      ? `${domain} · ${friendly}`
+      : `${friendly} · ${task.stage_label || STAGE_LABEL[task.current_stage] || task.current_stage}`;
+    return `<button class="task-item" type="button" data-task-id="${escapeHtml(task.id)}">
+      <span class="task-dot ${escapeHtml(task.status)}" aria-hidden="true"></span>
+      <span class="task-main">
+        <span class="task-title">${escapeHtml(task.title)}</span>
+        <span class="task-sub">${escapeHtml(sub)}</span>
+      </span>
+      <span class="task-meta">
+        ${statusBadge(task.status)}
+        <span class="task-date">${escapeHtml(fmtDate(task.updated_at))}</span>
+        <span class="task-chevron" aria-hidden="true">›</span>
+      </span>
+    </button>`;
   }
 
   function renderTasks() {
@@ -381,14 +422,14 @@
     const recent = tasks.slice(0, 6);
     const recentBody = $("#recent-tasks");
     recentBody.innerHTML = recent.length
-      ? recent.map((task) => taskRow(task, [])).join("")
-      : `<tr><td colspan="5" class="empty-cell">아직 과업이 없습니다. “새 과업”으로 첫 과업을 맡겨 보세요.</td></tr>`;
+      ? recent.map((task) => taskRow(task)).join("")
+      : `<p class="empty">아직 맡긴 일이 없어요. 위에 하고 싶은 일을 적어 첫 작업을 시작해 보세요.</p>`;
 
     const filtered = state.filter ? tasks.filter((task) => task.status === state.filter) : tasks;
     const body = $("#all-tasks");
     body.innerHTML = filtered.length
-      ? filtered.map((task) => taskRow(task, ["domain"])).join("")
-      : `<tr><td colspan="6" class="empty-cell">조건에 맞는 과업이 없습니다.</td></tr>`;
+      ? filtered.map((task) => taskRow(task, true)).join("")
+      : `<p class="empty">조건에 맞는 작업이 없어요.</p>`;
   }
 
   function renderTodo(tasks) {
@@ -400,9 +441,10 @@
     list.innerHTML = awaiting
       .map(
         (task) => `<div class="todo-item">
-          <strong>${escapeHtml(task.title)}
-            <span class="todo-sub">에이전트가 준비를 마쳤어요 · ${escapeHtml(fmtDate(task.updated_at))}</span>
-          </strong>
+          <div class="todo-main">
+            <p class="todo-title">${escapeHtml(task.title)}</p>
+            <p class="todo-sub">에이전트가 준비를 마쳤어요 · ${escapeHtml(fmtDate(task.updated_at))}</p>
+          </div>
           <div class="todo-actions">
             <button class="btn btn-approve" data-action="quick-approve" data-id="${escapeHtml(task.id)}" type="button">승인하기</button>
             <button class="btn btn-revision" data-action="quick-review" data-id="${escapeHtml(task.id)}" type="button">다시 검토</button>
@@ -1004,12 +1046,12 @@
 
   function setupVoice() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const button = $("#voice-task-btn");
+    const buttons = [$("#quick-voice-btn"), $("#voice-task-btn")].filter(Boolean);
     if (!SpeechRecognition) {
-      if (button) {
+      buttons.forEach((button) => {
         button.hidden = true;
         button.title = "이 브라우저는 음성 입력을 지원하지 않습니다. 직접 입력해 주세요.";
-      }
+      });
       return;
     }
     const recognition = new SpeechRecognition();
@@ -1020,13 +1062,17 @@
 
     recognition.addEventListener("start", () => {
       voice.listening = true;
-      button?.classList.add("is-listening");
-      button && (button.innerHTML = '<span aria-hidden="true">🎙</span> 듣는 중…');
+      buttons.forEach((button) => {
+        button.classList.add("is-listening");
+        button.setAttribute("aria-label", "듣는 중… 다시 누르면 멈춥니다");
+      });
     });
     recognition.addEventListener("end", () => {
       voice.listening = false;
-      button?.classList.remove("is-listening");
-      button && (button.innerHTML = '<span aria-hidden="true">🎙</span> 음성');
+      buttons.forEach((button) => {
+        button.classList.remove("is-listening");
+        button.setAttribute("aria-label", "말로 입력하기");
+      });
     });
     recognition.addEventListener("result", (event) => {
       const transcript = Array.from(event.results || [])
@@ -1060,10 +1106,12 @@
       if (message) toast(message, "error");
     });
     voice.recognition = recognition;
-    if (button) button.hidden = false;
+    buttons.forEach((button) => {
+      button.hidden = false;
+    });
   }
 
-  function startVoiceTask(target = "dialog") {
+  function startVoiceTask(target = "quick") {
     voice.target = target;
     if (!voice.recognition) {
       toast("이 브라우저는 음성 입력을 지원하지 않습니다. 직접 입력해 주세요.", "error");
@@ -1135,15 +1183,17 @@
     $$(".view").forEach((view) => view.classList.add("is-hidden"));
     const view = $(`#view-${name}`);
     if (view) view.classList.remove("is-hidden");
-    $$(".nav-item").forEach((item) => item.classList.toggle("is-active", item.dataset.nav === name));
-    $("#page-title").textContent =
-      name === "dashboard" ? "Control Tower" : name === "tasks" ? "과업" : "특화 ASI";
+    $$(".tab").forEach((item) => item.classList.toggle("is-active", item.dataset.nav === name));
     if (name === "tasks") renderTasks();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function bind() {
     $$("[data-nav]").forEach((node) =>
-      node.addEventListener("click", () => switchView(node.dataset.nav))
+      node.addEventListener("click", (event) => {
+        if (node.tagName === "A") event.preventDefault();
+        switchView(node.dataset.nav);
+      })
     );
 
     $("#new-task-btn").addEventListener("click", () => {
@@ -1161,6 +1211,14 @@
         quickCreate();
       }
     });
+    $$("[data-example]").forEach((chip) =>
+      chip.addEventListener("click", () => {
+        const input = $("#quick-task-input");
+        if (!input) return;
+        input.value = chip.dataset.example || "";
+        input.focus();
+      })
+    );
     setupVoice();
 
     $$("[data-close-dialog]").forEach((node) =>
@@ -1200,7 +1258,7 @@
         toast(error.message, "error");
       } finally {
         submitBtn.disabled = false;
-        submitBtn.textContent = "에이전트에 맡기기";
+        submitBtn.textContent = "맡기기";
       }
     });
 
@@ -1211,6 +1269,9 @@
         toggleContribution(event.currentTarget.checked)
       );
     }
+    $$("input[name='approval-policy']").forEach((input) =>
+      input.addEventListener("change", (event) => setApprovalPolicy(event.currentTarget.value))
+    );
     $("#drawer-backdrop").addEventListener("click", closeDrawer);
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && $("#task-drawer").classList.contains("is-open")) closeDrawer();
@@ -1218,7 +1279,7 @@
 
     // Delegated clicks: rows, drawer actions, filters.
     document.addEventListener("click", (event) => {
-      const row = event.target.closest("tr[data-task-id]");
+      const row = event.target.closest("[data-task-id]");
       if (row) {
         openTask(row.dataset.taskId);
         return;
@@ -1246,7 +1307,7 @@
 
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
-      const row = event.target.closest("tr[data-task-id]");
+      const row = event.target.closest("[data-task-id]");
       if (row) openTask(row.dataset.taskId);
     });
 

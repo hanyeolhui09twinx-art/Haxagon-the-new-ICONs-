@@ -4,8 +4,8 @@
   "description": "Personal AI Agent orchestrating specialized ASI modules for task-driven, evidence-first engineering.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#070a12",
-  "theme_color": "#070a12",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "/favicon.svg",

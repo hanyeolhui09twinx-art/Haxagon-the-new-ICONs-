@@ -17,7 +17,7 @@ from ..schemas.task import (
     TaskDetail,
     TaskSummary,
 )
-from ..services import task_service
+from ..services import sovereignty_service, task_service
 from ..services.orchestrator import PersonalAgentOrchestrator, decide
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
@@ -30,8 +30,11 @@ def _detail(task) -> TaskDetail:
 @router.post("", response_model=RunResponse, status_code=status.HTTP_201_CREATED)
 def create_task(payload: TaskCreate, db: Session = Depends(get_db)) -> RunResponse:
     task = task_service.create_task(db, payload)
+    always_confirm = sovereignty_service.approval_policy(db) == "always_confirm"
     message = "과업이 접수되었습니다."
-    if payload.auto_run:
+    if payload.auto_run and always_confirm:
+        message = "자율성 설정에 따라 확인을 기다리고 있습니다. ‘계속하기’를 누르면 시작합니다."
+    elif payload.auto_run:
         task = PersonalAgentOrchestrator(db, task).run()
         message = (
             "파이프라인이 승인 게이트에 도착했습니다."

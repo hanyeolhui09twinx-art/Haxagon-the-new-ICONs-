@@ -89,9 +89,13 @@ def update_sovereignty(
     db: Session = Depends(get_db),
 ) -> SovereigntyState:
     """Change only the user's own preference row; nothing leaves the device."""
-    state = sovereignty_service.update_preferences(
-        db,
-        contribution_enabled=payload.contribution_enabled,
-        anonymous=payload.anonymous,
-    )
+    try:
+        state = sovereignty_service.update_preferences(
+            db,
+            contribution_enabled=payload.contribution_enabled,
+            anonymous=payload.anonymous,
+            approval_policy=payload.approval_policy,
+        )
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
     return SovereigntyState(**state)
