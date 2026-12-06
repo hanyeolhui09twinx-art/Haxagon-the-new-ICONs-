@@ -48,6 +48,7 @@ def store_analysis(
             if evidence_id not in cited:
                 cited.append(evidence_id)
     confidence_by_id = {item.id: item.confidence for item in evidence}
+    citation_by_id = {item.id: item.citation_index for item in evidence}
     confidence = (
         round(sum(confidence_by_id.get(evidence_id, 0.5) for evidence_id in cited) / len(cited), 3)
         if cited
@@ -63,10 +64,29 @@ def store_analysis(
             "impact_type": scenario.impact_type.value,
             "horizon": scenario.horizon.value,
             "evidence_ids": list(scenario.evidence_ids),
+            "citation_indices": sorted(
+                {citation_by_id[eid] for eid in scenario.evidence_ids if citation_by_id.get(eid)}
+            ),
             "assumptions": list(scenario.assumptions),
             "leading_indicators": list(scenario.leading_indicators),
         }
         for scenario in validated.scenarios
+    ]
+
+    sources = [
+        {
+            "citation_index": item.citation_index or index,
+            "evidence_id": item.evidence_id,
+            "title": item.title,
+            "source": item.source,
+            "source_type": item.source_type.value,
+            "source_reference": item.source_reference,
+            "excerpt": item.excerpt,
+            "observed_at": item.observed_at.isoformat() if item.observed_at else None,
+            "confidence": item.confidence,
+            "simulated": item.simulated,
+        }
+        for index, item in enumerate(validated.evidence, start=1)
     ]
 
     analysis = ScenarioAnalysis(
@@ -75,6 +95,7 @@ def store_analysis(
         summary=summary_text if summary_text is not None else (validated.analysis_summary or ""),
         context=validated.context.model_dump(mode="json"),
         industry_analysis=engine.industry_analysis(task, evidence, scenario_dicts),
+        sources=sources,
         confidence=confidence,
         engine=engine_label,
         created_at=_now(),
@@ -95,6 +116,9 @@ def store_analysis(
                 impact_type=scenario.impact_type.value,
                 horizon=scenario.horizon.value,
                 evidence_ids=list(scenario.evidence_ids),
+                citation_indices=sorted(
+                    {citation_by_id[eid] for eid in scenario.evidence_ids if citation_by_id.get(eid)}
+                ),
                 assumptions=list(scenario.assumptions),
                 leading_indicators=list(scenario.leading_indicators),
             )
@@ -113,6 +137,9 @@ def store_analysis(
                 confidence=rec.confidence,
                 scenario_ids=[scenario_map[sid] for sid in rec.scenario_ids],
                 evidence_ids=list(rec.evidence_ids),
+                citation_indices=sorted(
+                    {citation_by_id[eid] for eid in rec.evidence_ids if citation_by_id.get(eid)}
+                ),
                 next_actions=list(rec.next_actions),
             )
         )

@@ -63,6 +63,8 @@ class ScenarioEvidence(BaseModel):
     title: str = Field(min_length=3, max_length=240)
     source: str = Field(min_length=2, max_length=240)
     source_type: EvidenceSourceType = EvidenceSourceType.EXPERT_OPINION
+    source_reference: str | None = Field(default=None, max_length=500)
+    citation_index: int = Field(default=0, ge=0, le=999)
     confidence: float = Field(ge=0.0, le=1.0)
     excerpt: str | None = Field(default=None, max_length=4000)
     observed_at: datetime | None = None
@@ -263,6 +265,7 @@ class ScenarioOut(ORMModel):
     impact_type: str
     horizon: str
     evidence_ids: list[str] = Field(default_factory=list)
+    citation_indices: list[int] = Field(default_factory=list)
     assumptions: list[str] = Field(default_factory=list)
     leading_indicators: list[str] = Field(default_factory=list)
 
@@ -275,6 +278,7 @@ class RecommendationOut(ORMModel):
     confidence: float
     scenario_ids: list[str] = Field(default_factory=list)
     evidence_ids: list[str] = Field(default_factory=list)
+    citation_indices: list[int] = Field(default_factory=list)
     next_actions: list[str] = Field(default_factory=list)
 
 
@@ -290,6 +294,24 @@ class FutureImpactOut(ORMModel):
     narrative: str
     indicators: list[str] = Field(default_factory=list)
     evidence_ids: list[str] = Field(default_factory=list)
+    citation_indices: list[int] = Field(default_factory=list)
+
+
+class SourceCitation(BaseModel):
+    """One row of the Sources & Provenance list (Perplexity-style)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    citation_index: int
+    evidence_id: str
+    title: str
+    source: str
+    source_type: str
+    source_reference: str | None = None
+    excerpt: str | None = None
+    observed_at: datetime | None = None
+    confidence: float = 0.0
+    simulated: bool = True
 
 
 class ScenarioAnalysisBase(ORMModel):
@@ -306,6 +328,7 @@ class ScenarioAnalysisBase(ORMModel):
 class ScenarioAnalysisDetailResponse(ScenarioAnalysisBase):
     scenarios: list[ScenarioOut] = Field(default_factory=list)
     recommendations: list[RecommendationOut] = Field(default_factory=list)
+    sources: list[SourceCitation] = Field(default_factory=list)
     future_impact: FutureImpactOut | None = None
 
 
@@ -353,4 +376,5 @@ __all__ = [
     "ScenarioOut",
     "ScenarioSummary",
     "ScenarioValidationResponse",
+    "SourceCitation",
 ]

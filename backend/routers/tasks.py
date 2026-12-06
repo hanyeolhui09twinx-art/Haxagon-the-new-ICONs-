@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -104,6 +107,28 @@ def decide_task(task_id: str, payload: ApprovalRequest, db: Session = Depends(ge
         message = "수정 제안이 생성되어 다시 승인 게이트에 도착했습니다."
 
     return RunResponse(ok=True, message=message, task=_detail(task))
+
+
+@router.get("/{task_id}/export")
+def export_task(task_id: str, db: Session = Depends(get_db)) -> JSONResponse:
+    """Full, portable JSON record: evidence, checks, decisions, citations.
+
+    This is the zero-lock-in path: a team can archive or migrate a decision
+    without asking HAXAGON for anything.
+    """
+    task = task_service.get_task(db, task_id)
+    if task is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "과업을 찾을 수 없습니다.")
+    detail = _detail(task)
+    payload = {
+        "schema": "haxagon.task.v1",
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "task": detail.model_dump(mode="json"),
+    }
+    return JSONResponse(
+        payload,
+        headers={"Content-Disposition": f'attachment; filename="haxagon-{task.id}.json"'},
+    )
 
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)

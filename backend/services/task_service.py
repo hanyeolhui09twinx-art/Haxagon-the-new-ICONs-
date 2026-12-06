@@ -161,6 +161,11 @@ def stats(db: Session) -> dict:
     # Reliability blends "did a human accept it" with "did verification pass".
     reliability = round((approval_rate * 0.5 + average_score * 0.5) * 100, 1) if decided else round(average_score * 100, 1)
 
+    from .evidence_cache_service import total_hits
+    from .memory_service import dashboard_counts
+
+    memory = dashboard_counts(db)
+
     return {
         "total_tasks": total,
         "pending_approvals": pending,
@@ -172,6 +177,9 @@ def stats(db: Session) -> dict:
         "average_verification_score": average_score,
         "evidence_count": evidence_count,
         "analysis_count": analysis_count,
+        "decided_tasks": memory["decided_tasks"],
+        "reused_evidence_count": memory["reused_evidence_count"],
+        "cache_hits": total_hits(db),
     }
 
 

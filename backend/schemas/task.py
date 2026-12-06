@@ -158,6 +158,9 @@ class StatsResponse(BaseModel):
     average_verification_score: float = 0.0
     evidence_count: int = 0
     analysis_count: int = 0
+    decided_tasks: int = 0
+    reused_evidence_count: int = 0
+    cache_hits: int = 0
     engine: str = "local"
     llm_enabled: bool = False
     version: str = "1.0.0"

@@ -37,7 +37,9 @@ from ..schemas.scenario_analysis import ScenarioAnalysisRequest
 from ..services import future_impact_service as engine
 from ..services.analysis_service import store_analysis
 from ..services.asi_registry import module_for_stage, stage_owner
+from ..services import evidence_cache_service
 from ..services.llm_provider import llm_provider
+from ..services.memory_service import memory_evidence_draft
 from ..services.task_service import record_stage, set_stage
 
 WORK_STAGES: tuple[str, ...] = (
@@ -151,12 +153,32 @@ class PersonalAgentOrchestrator:
     # ------------------------------------------------------------------
     def _stage_evidence(self) -> str:
         drafts = engine.collect_evidence(self.task)
+        memory = memory_evidence_draft(self.db, self.task)
+        if memory is not None:
+            drafts.insert(1, memory)
         now = _now()
-        for draft in drafts:
-            self.db.add(Evidence(task_id=self.task.id, created_at=draft.pop("created_at", now), **draft))
+        hits = 0
+        for index, draft in enumerate(drafts, start=1):
+            payload, hit = evidence_cache_service.get_or_store(self.db, draft)
+            payload.pop("created_at", None)
+            hits += int(hit)
+            payload["citation_index"] = index
+            payload.setdefault("observed_at", draft.get("observed_at", now))
+            self.db.add(
+                Evidence(
+                    task_id=self.task.id,
+                    created_at=draft.get("created_at", now),
+                    from_cache=hit,
+                    **payload,
+                )
+            )
         self.db.commit()
         real = sum(1 for item in drafts if not item.get("is_simulated"))
-        return f"{len(drafts)}건 수집 · 실측 {real}건 / 내장 휴리스틱 {len(drafts) - real}건"
+        memory_note = " · 과업 메모리 재사용" if memory is not None else ""
+        return (
+            f"{len(drafts)}건 수집 · 실측 {real}건 / 내장 휴리스틱 {len(drafts) - real}건"
+            f" · 캐시 재사용 {hits}건{memory_note}"
+        )
 
     def _stage_plan(self) -> str:
         steps = engine.build_plan(self.task, self._evidence())

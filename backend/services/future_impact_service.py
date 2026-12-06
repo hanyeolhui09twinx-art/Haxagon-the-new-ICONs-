@@ -391,12 +391,13 @@ def _pack_items(archetypes: Iterable[str]) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     for archetype in archetypes:
         for pack_name in PACK_LOOKUP.get(archetype, ["general"]):
-            for item in PACKS.get(pack_name, []):
+            for index, item in enumerate(PACKS.get(pack_name, [])):
                 if item["title"] in seen_titles:
                     continue
                 seen_titles.add(item["title"])
                 enriched = dict(item)
                 enriched["pack"] = pack_name
+                enriched["pack_index"] = index
                 items.append(enriched)
     return items
 
@@ -421,12 +422,14 @@ def collect_evidence(task) -> list[dict[str, Any]]:
             "title": "과업 명세",
             "source": "사용자 입력",
             "source_type": "documentation",
+            "source_reference": f"task:{task.id}#description",
             "confidence": 0.95,
             "excerpt": _clamp_text(task.description or task.title),
             "content": _clamp_text(task.description or task.title, 2000),
             "uri": None,
             "tags": ["task", task.domain, task.task_type],
             "is_simulated": False,
+            "observed_at": now,
             "created_at": now,
         }
     )
@@ -438,12 +441,14 @@ def collect_evidence(task) -> list[dict[str, Any]]:
                 "title": "제약 조건",
                 "source": "사용자 입력",
                 "source_type": "standard",
+                "source_reference": f"task:{task.id}#constraints",
                 "confidence": 0.92,
                 "excerpt": " / ".join(_clamp_text(item, 160) for item in task.constraints[:6]),
                 "content": "\n".join(f"- {item}" for item in task.constraints),
                 "uri": None,
                 "tags": ["constraints"],
                 "is_simulated": False,
+                "observed_at": now,
                 "created_at": now,
             }
         )
@@ -455,12 +460,14 @@ def collect_evidence(task) -> list[dict[str, Any]]:
                 "title": "성공 기준",
                 "source": "사용자 입력",
                 "source_type": "standard",
+                "source_reference": f"task:{task.id}#success_criteria",
                 "confidence": 0.9,
                 "excerpt": " / ".join(_clamp_text(item, 160) for item in task.success_criteria[:6]),
                 "content": "\n".join(f"- {item}" for item in task.success_criteria),
                 "uri": None,
                 "tags": ["acceptance"],
                 "is_simulated": False,
+                "observed_at": now,
                 "created_at": now,
             }
         )
@@ -471,6 +478,7 @@ def collect_evidence(task) -> list[dict[str, Any]]:
             "title": "실행 환경",
             "source": "로컬 런타임",
             "source_type": "telemetry",
+            "source_reference": f"runtime:python-{platform.python_version()}/{platform.system().lower()}",
             "confidence": 1.0,
             "excerpt": f"Python {platform.python_version()} · {platform.system()} · 오프라인 SQLite 영속화",
             "content": (
@@ -480,6 +488,7 @@ def collect_evidence(task) -> list[dict[str, Any]]:
             "uri": None,
             "tags": ["environment", "offline"],
             "is_simulated": False,
+            "observed_at": now,
             "created_at": now,
         }
     )
@@ -491,12 +500,17 @@ def collect_evidence(task) -> list[dict[str, Any]]:
                 "title": item["title"],
                 "source": KNOWLEDGE_SOURCE,
                 "source_type": item["source_type"],
+                "source_reference": (
+                    "repo:backend/services/future_impact_service.py"
+                    f"#PACKS[{item['pack']}][{item['pack_index']}]"
+                ),
                 "confidence": float(item["confidence"]),
                 "excerpt": item["excerpt"],
                 "content": f"{item['content']} {SIMULATION_NOTE}",
                 "uri": None,
                 "tags": list(item["tags"]) + ["simulated"],
                 "is_simulated": True,
+                "observed_at": now,
                 "created_at": now,
             }
         )
@@ -1894,9 +1908,11 @@ def build_analysis_request(
                 "title": item.title,
                 "source": item.source,
                 "source_type": item.source_type,
+                "source_reference": getattr(item, "source_reference", None),
+                "citation_index": getattr(item, "citation_index", 0),
                 "confidence": item.confidence,
                 "excerpt": _clamp_text(item.excerpt or item.content, 500),
-                "observed_at": item.created_at,
+                "observed_at": getattr(item, "observed_at", item.created_at),
                 "simulated": item.is_simulated,
             }
             for item in evidence
@@ -2042,6 +2058,9 @@ def build_future_impact(task, evidence: list[Any], analysis_payload: dict[str, A
             "핵심 지표 p95 및 오류율",
         ],
         "evidence_ids": [item.id for item in evidence[:6]],
+        "citation_indices": sorted(
+            {item.citation_index for item in evidence[:6] if item.citation_index}
+        ),
         "engine": ENGINE_NAME,
     }
 

@@ -31,6 +31,9 @@ class ScenarioAnalysis(Base):
     summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
     context: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     industry_analysis: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    # Frozen snapshot of the citations this analysis was built from, so the
+    # Sources & Provenance list survives even if the task is later edited.
+    sources: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     confidence: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     engine: Mapped[str] = mapped_column(String(24), default="local", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, nullable=False)
@@ -60,6 +63,7 @@ class ScenarioRecord(Base):
     impact_type: Mapped[str] = mapped_column(String(16), default="neutral", nullable=False)
     horizon: Mapped[str] = mapped_column(String(24), default="mid_term", nullable=False)
     evidence_ids: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    citation_indices: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     assumptions: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     leading_indicators: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
 
@@ -82,6 +86,7 @@ class Recommendation(Base):
     confidence: Mapped[float] = mapped_column(Float, default=0.5, nullable=False)
     scenario_ids: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     evidence_ids: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    citation_indices: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     next_actions: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
 
     analysis: Mapped["ScenarioAnalysis"] = relationship(back_populates="recommendations")
@@ -106,6 +111,7 @@ class FutureImpact(Base):
     narrative: Mapped[str] = mapped_column(Text, default="", nullable=False)
     indicators: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     evidence_ids: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    citation_indices: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     engine: Mapped[str] = mapped_column(String(24), default="local", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, nullable=False)
 

@@ -1,6 +1,7 @@
 """ORM models. Importing this package registers every mapper."""
 
 from .evidence import Evidence
+from .cache import EvidenceCache
 from .proposal import PlanStep, Proposal
 from .scenario_analysis import (
     FutureImpact,
@@ -28,4 +29,5 @@ __all__ = [
     "Verification",
     "new_id",
     "AppSetting",
+    "EvidenceCache",
 ]
