@@ -4,6 +4,8 @@
 
 ## Core Ethos — 판단의 기준
 
+> 이 원칙들의 뿌리는 [`FOUNDING_CHARTER.md`](FOUNDING_CHARTER.md)입니다. 주권은 민간에 있고, 기술과 자본은 공익으로 순환하며, 마지막 결정은 사람이 합니다.
+
 1. **First principles** — 유행하는 스택이 아니라 “왜 이게 필요한가”에서 다시 시작한다.
 2. **Fat diet** — 군살을 자른다. 기능을 더하기 전에 한 단계를 더 얇고 단단하게 만든다.
 3. **Learning from history** — 과거의 실패·결정·검증 점수를 기억하고 반복하지 않는다. (Task Memory)
