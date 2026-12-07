@@ -62,6 +62,7 @@ HAXAGON v1은 이 선언을 실제로 돌아가는 **개인용 AI 에이전트 �
 - **출처 명확성**: 모든 근거에 `[1]`, `[2]` 인용 번호와 `source_type`, `source_reference`(리포지토리 경로·과업 필드·로컬 테이블), `excerpt`, `observed_at`이 붙습니다. 시나리오·추천·장기 영향의 모든 주장은 이 번호로 출처 목록에 역추적됩니다.
 - **음성**: 마이크 버튼으로 과업을 말해서 만들고(Web Speech API), 과업 상세·승인 화면에서 음성 브리핑을 들을 수 있습니다. 지원하지 않는 브라우저에서는 자동으로 숨겨지고 입력으로 대체됩니다.
 - **자율성 수준**: “필요할 때만 물어보기”와 “중요한 실행 전 항상 확인” 중에서 고릅니다. 설정은 로컬 DB에 저장되고, 어느 쪽을 골라도 승인 게이트는 그대로 남습니다 (`GET/PUT /api/sovereignty`).
+- **콘텐츠 · 승인 · 퍼널 (`/content`)**: 주제와 출처를 넣으면 0.5초 훅·3초 리텐션 비트·본문·채널별 메타데이터·AI 고지·19,000원(VAT 포함) CTA가 담긴 초안을 만들고, 정책 검사 14항목(출처 없는 수치 금지, PII·비밀값 14패턴 스캔, 과장 표현 금지, 채널 길이 한도 등)을 전부 통과한 산출물만 사람 승인 요청으로 넘깁니다. 승인은 발행 요청 digest(sha256)에 묶이고, 승인 뒤에만 발행 준비 패키지가 만들어지며, 실제 업로드·결제는 하지 않습니다. 5단계 퍼널(노출→0.5초 훅→3초 리텐션→CTA 클릭→템플릿 리드)을 기록하고 집계합니다.
 
 ## 창립 헌장 — 왜 이렇게 만들었나
 
@@ -200,7 +201,7 @@ backend/
     redaction.py           비밀·PII 14패턴 마스킹 (프롬프트·로그)
     custos_gate.py         거부 우선 인가 게이트 · 사람 승인 · SHA-256 해시체인 감사
     middleware.py          인증·한도·보안 헤더를 한 곳에서 강제
-  routers/                 tasks, scenario_analysis, learning, memory, system, audit
+  routers/                 tasks, scenario_analysis, learning, memory, content, system, audit
   static/                  Control Tower UI (의존성 없는 HTML/CSS/JS)
 tests/                     핵심 루프·계약·주권·화면·헌장 테스트
 docs/FOUNDING_CHARTER.md   창립 헌장 — 주권·순환·착취 금지·평등권, 그리고 한계
@@ -341,6 +342,9 @@ cp .env.example .env && docker compose up -d --build
 | `HAXAGON_REQUIRE_AUTH` | `false` | 토큰이 아직 없어도 인증을 요구(fail-closed). `HAXAGON_ENV=production`이면 기본 `true` |
 | `HAXAGON_RATE_LIMIT_PER_MIN` | `120` | 클라이언트당 분당 요청 수. `0`이면 비활성 |
 | `HAXAGON_CORS_ORIGINS` | 없음 | 별도 프런트엔드용 CORS |
+| `HAXAGON_TEMPLATE_PRICE_KRW` | `19000` | 콘텐츠 CTA가 가리키는 템플릿 가격 |
+| `HAXAGON_TEMPLATE_PRICE_LABEL` | `19,000원(VAT 포함)` | 발행물에 들어가는 가격 표기(미설정 시 가격에서 생성) |
+| `HAXAGON_TEMPLATE_CTA_URL` | 없음 | CTA 신청 링크. 비워 두면 링크는 숨기고 가격 표기만 남깁니다 |
 | `PUBLIC_BASE_URL` | 없음 | `robots.txt`·`sitemap.xml`에 쓸 절대 주소. 미설정 시 `RENDER_EXTERNAL_URL` → 요청 주소 순으로 자동 사용 |
 
 ## API 요약
@@ -361,6 +365,12 @@ cp .env.example .env && docker compose up -d --build
 | POST | `/api/scenario-analysis` | 검증 후 저장 |
 | GET | `/api/scenario-analysis/{id}` | 저장된 분석 |
 | GET | `/learning` | 학습 ASI 검토 화면 (규칙 승인 게이트 + 메모리 검색) |
+| GET | `/content` | 콘텐츠 스튜디오 — 초안·정책 검사·승인·발행 준비물·퍼널 |
+| POST | `/api/content/generate` | 초안 생성 + 정책 검사 (결과에 `policy`, `artifact_digest` 포함) |
+| GET | `/api/content/artifacts` · `/api/content/artifacts/{id}` | 산출물 목록·상세 (정책 verdict 포함) |
+| POST | `/api/content/artifacts/{id}/publish` | 게이트 경유 발행 요청 → `202`(사람 승인 대기) · `200`(발행 준비물) · `422`(정책 실패·변조) · `403`(게이트 거부) |
+| POST/GET | `/api/content/funnel` | 5단계 퍼널 이벤트 기록 · 집계 (GET은 토큰 없이도 읽힘) |
+| GET | `/api/content/template` | 템플릿 가격·CTA 설정 (토큰 없이도 읽힘) |
 | GET/POST | `/api/learning/rules` · `/api/learning/extract` | 규칙 후보 조회 · 추출 (자동 적용 없음) |
 | POST | `/api/learning/rules/{id}/decision` | 승인(→active) · 철회(reject/retire) |
 | GET | `/api/memory/search` · `/api/memory/events` | 원문 이벤트 로그 검색(FTS5) · 조회 |
@@ -374,7 +384,7 @@ cp .env.example .env && docker compose up -d --build
 ```bash
 pip install -r requirements-dev.txt
 pytest -q
-# 287 passed
+# 357 passed
 python -m bandit -r backend
 # 0 High, 0 Medium, 0 Low
 ```
@@ -402,6 +412,8 @@ python -m bandit -r backend
 - 게이트가 미등록 에이전트·미등록 행동·범위 밖 리소스를 거부하고, 파괴적 행동은 사람 승인을 거치며, 원문 자격증명 파라미터를 422로 거부하는지
 - 감사 로그가 SHA-256 해시체인으로 이어지고, 행을 SQL로 고치거나 지우면 검증이 실패하며, ORM으로는 수정·삭제가 아예 거부되는지
 - GitHub Models 프리셋(`models.github.ai/inference`)과 `max_tokens`가 적용되고, 토큰 없음·타임아웃·HTTP 오류·깨진 JSON에서 결정론적 로컬 엔진으로 폴백하는지
+- 콘텐츠 정책 검사가 0.5초 훅·출처·AI 고지 누락, 출처 없는 수치, PII·비밀값, 과장 표현, 채널 길이 초과를 실제로 막고, 통과한 산출물만 사람 승인 대기로 넘어가는지
+- 승인 전에는 `publish_ready`로 넘어가지 않고, 승인은 그 digest에만 유효하며, 승인 뒤 행을 고치면 발행이 422로 거부되고, 발행 파라미터가 16KiB 상한 안에서 `content_id`·digest·제목·채널만 담는지
 
 ## 오픈소스 기반 vs 자체 개발
 
@@ -433,6 +445,8 @@ python -m bandit -r backend
 - 감사 게이트는 인가·기록 계층입니다. 외부 도구 자격 증명을 갖지 않으므로 `ALLOW`는 "실행해도 된다"는 결정이며, 실제 실행은 별도 어댑터가 맡습니다.
 - 단일 프로세스 SQLite입니다. 다중 작성자 규모에서는 서버형 DB로 옮겨야 합니다.
 - 자동 패치는 "제안"까지입니다. 실제 적용·배포는 사람의 승인 뒤에 별도로 붙입니다.
+- 콘텐츠 워크플로는 **발행 준비물**까지입니다. SNS 업로드 API·결제·정산은 붙어 있지 않습니다. 출처는 제공된 목록의 URL 형식만 확인하며 본문 내용을 대조 검증하지는 않습니다.
+- 퍼널은 기록된 이벤트의 카운터입니다. 광고 플랫폼의 실제 노출·시청 데이터와 자동으로 맞추지 않습니다.
 
 ## 로드맵
 

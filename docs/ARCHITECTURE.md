@@ -177,6 +177,13 @@ authorizes but does not execute tools. `docs/SECURITY.md` lists all of it.
 | POST | `/api/learning/extract` | extract candidates (never activates) |
 | POST | `/api/learning/rules/{id}/decision` | approve (→active) or retire/reject |
 | GET | `/api/learning/summary` | counts, gate limits, last extraction |
+| GET | `/content` | Content Studio: draft → policy check → approval → package → funnel |
+| POST | `/api/content/generate` | generate a draft and run the 14-item policy checker |
+| GET | `/api/content/artifacts` · `/{id}` | stored artifacts with their verdict and digest |
+| POST | `/api/content/artifacts/{id}/publish` | 202 approval pending · 200 package · 422 policy/tamper · 403 gate |
+| POST | `/api/content/funnel` | append one funnel stage event |
+| GET | `/api/content/funnel` | zero-filled counts for the five stages (public) |
+| GET | `/api/content/template` | template price label and CTA settings (public) |
 | GET | `/api/memory/search` | full-text search over the raw event log |
 | GET | `/api/memory/events` | raw events (optionally for one task) |
 | GET | `/api/memory/aggregate` | counts grouped by event_type/stage/domain/day/… |

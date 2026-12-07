@@ -205,8 +205,9 @@ class CustosAgentPolicy:
 
 
 #: HAXAGON's own policy table. The agent (the orchestrator) may read and run
-#: tasks; deleting one needs a person. The operator may approve, change local
-#: settings, and read the audit log — and nothing here can touch the gate.
+#: tasks and draft content; deleting a task or publishing content needs a
+#: person. The operator may approve, change local settings, and read the audit
+#: log — and nothing here can touch the gate.
 DEFAULT_POLICIES: dict[CustosAgentId, CustosAgentPolicy] = {
     "personal-agent": CustosAgentPolicy(
         action_resources={
@@ -216,8 +217,14 @@ DEFAULT_POLICIES: dict[CustosAgentId, CustosAgentPolicy] = {
             "export_task": frozenset({"task"}),
             "extract_rules": frozenset({"learning"}),
             "delete_task": frozenset({"task"}),
+            # T-003: drafting content is the agent's own work (reversible, local,
+            # nothing leaves the machine). Publishing is the opposite: it is the
+            # one step that puts something in front of other people, so it is a
+            # human-approval action even though the artifact was policy-checked.
+            "generate_content": frozenset({"content"}),
+            "publish_content": frozenset({"content"}),
         },
-        human_approval_actions=frozenset({"delete_task"}),
+        human_approval_actions=frozenset({"delete_task", "publish_content"}),
     ),
     "operator": CustosAgentPolicy(
         action_resources={
@@ -538,6 +545,52 @@ class CustosGate:
             request_digest=approval.request_digest,
         )
         return approval
+
+    def execute_approved(
+        self,
+        request: CustosActionRequest,
+        approval_id: str,
+        actor: str = "agent",
+    ) -> CustosGateOutcome:
+        """Complete a HUMAN_APPROVAL request with the approval a person gave.
+
+        The approval is bound to ``request.digest`` — a hash of the agent, the
+        action, the resource and the *parameters*. If anything differs (another
+        content id, another digest, another channel list) the approval does not
+        apply, and the call raises instead of spending it. The policy is
+        re-evaluated first, so an action that became blocked cannot ride an old
+        approval through.
+        """
+        approval = self.approvals.get(approval_id)
+        if approval.status != "approved":
+            raise CustosApprovalConflict(f"approval is {approval.status}, not approved")
+        if approval.request_digest != request.digest:
+            raise CustosApprovalConflict(
+                "approval is bound to a different request digest; it cannot be spent here"
+            )
+        if approval.action != request.action or approval.resource != request.resource:
+            raise CustosApprovalConflict("approval does not cover this action and resource")
+        decision, reason = self.engine.evaluate(request)
+        if decision is CustosDecision.BLOCK:
+            raise CustosBlocked(reason)
+        entry = self.audit.append(
+            actor=actor,
+            agent_id=request.agent_id,
+            action=request.action,
+            resource=request.resource,
+            decision=CustosDecision.ALLOW.value,
+            reason=f"human approval {approval.id} matched the request digest",
+            request_digest=request.digest,
+            parameters=request.parameters,
+        )
+        return CustosGateOutcome(
+            CustosDecision.ALLOW,
+            f"approved by {approval.reviewer or 'operator'} ({approval.id})",
+            request,
+            entry.seq,
+            entry.entry_hash,
+            approval=approval,
+        )
 
 
 def record_rejected_request(

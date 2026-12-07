@@ -32,14 +32,33 @@ BEARER_SCHEME = "bearer"
 #: ``/api`` paths that stay public even when auth is on. ``/api/health`` is the
 #: platform health probe (Render hits it every few seconds) and carries no data
 #: beyond version and engine mode.
+#: ``/api`` paths that stay public even when auth is on. ``/api/health`` is the
+#: platform health probe (Render hits it every few seconds) and carries no data
+#: beyond version and engine mode.
 PUBLIC_API_PATHS: frozenset[str] = frozenset({"/api/health"})
 
+#: Read-only API paths a public demo page needs, with the method that stays
+#: public. The content funnel summary is a set of counters and the template
+#: block is configuration (a price label and an optional URL); neither carries
+#: draft copy, sources, or a person. Every other method on those paths, and
+#: every other ``/api/content`` route, still needs the bearer token.
+PUBLIC_API_GET_PATHS: frozenset[str] = frozenset(
+    {
+        "/api/content/funnel",
+        "/api/content/template",
+    }
+)
+
 #: Non-API paths that are always public: the landing page and its assets, the
-#: crawler files, the Learning ASI review screen, and the generated API docs.
+#: crawler files, the Learning ASI review screen, the Content Studio page, and
+#: the generated API docs. The *pages* are public; every API call they make is
+#: still authenticated, so a token-protected server shows the shell and asks for
+#: the token before it serves any data.
 PUBLIC_PATHS: frozenset[str] = frozenset(
     {
         "/",
         "/learning",
+        "/content",
         "/robots.txt",
         "/sitemap.xml",
         "/favicon.svg",
@@ -92,7 +111,9 @@ def is_public_path(method: str, path: str) -> bool:
         return True
     if normalized in PUBLIC_PATHS:
         return True
-    return normalized in PUBLIC_API_PATHS
+    if normalized in PUBLIC_API_PATHS:
+        return True
+    return method.upper() == "GET" and normalized in PUBLIC_API_GET_PATHS
 
 
 def requires_auth(method: str, path: str) -> bool:

@@ -247,6 +247,19 @@ input, textarea { caret-color: var(--accent); }
 }
 .example:active { background: var(--surface-3); }
 
+/* Home: two thin entries to the dedicated screens ---------------------- */
+.hero-links {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px;
+  margin-top: 14px; color: var(--muted-2); font-size: var(--fs-xs);
+}
+.hero-links a {
+  color: var(--muted); text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: color var(--dur-1) ease, border-color var(--dur-1) ease;
+}
+.hero-links a:hover { color: var(--text); border-bottom-color: var(--border-strong); }
+.hero-links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
 /* Home: one line of state, folded ------------------------------------- */
 .home-status { display: flex; justify-content: center; margin-top: 2px; }
 .status-chip {

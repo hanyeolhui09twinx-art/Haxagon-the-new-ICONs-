@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<meta name="robots" content="noindex" />
+<title>HAXAGON · 콘텐츠 스튜디오</title>
+<style>
+  :root{
+    --bg:#ffffff;--surface-soft:#f8f9fa;--surface-2:#f1f3f4;--border:#e5e7eb;--border-strong:#dadce0;
+    --text:#1f2937;--text-strong:#111827;--muted:#5f6368;
+    --accent:#1a73e8;--accent-soft:#e8f0fe;--green:#188038;--green-soft:#e6f4ea;
+    --amber:#b06000;--amber-soft:#fef7e0;--red:#d93025;--red-soft:#fce8e6;--cyan:#0b6b78;--cyan-soft:#e4f7f9;
+    --radius:16px;--radius-sm:10px;
+    --shadow-1:0 1px 2px rgba(60,64,67,.12),0 1px 3px 1px rgba(60,64,67,.08);
+    --shadow-2:0 1px 3px rgba(60,64,67,.14),0 4px 12px rgba(60,64,67,.1);
+    --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--surface-soft);color:var(--text);font-family:var(--font);line-height:1.55}
+  header{background:#fff;border-bottom:1px solid var(--border);padding:20px 24px}
+  .wrap{max-width:1040px;margin:0 auto}
+  .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+  h1{font-size:20px;margin:0;color:var(--text-strong);letter-spacing:-.2px}
+  .sub{color:var(--muted);font-size:13px;margin:4px 0 0}
+  main{padding:24px}
+  .card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow-1);margin-bottom:16px}
+  .card h2{font-size:16px;margin:0 0 4px;color:var(--text-strong)}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .grow{flex:1 1 auto}
+  button{font-family:inherit;font-size:13px;border-radius:999px;border:1px solid var(--border-strong);background:#fff;color:var(--text);padding:8px 14px;cursor:pointer}
+  button:hover{background:var(--surface-2)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{background:#1765cc}
+  button.danger{color:var(--red);border-color:#f3c6c2}
+  button.small{padding:5px 10px;font-size:12px}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  a{color:var(--accent)}
+  label.field{display:block;margin:12px 0}
+  label.field > span{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+  input[type=text],input[type=url],select,textarea{font-family:inherit;font-size:14px;padding:9px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-sm);width:100%;background:#fff;color:var(--text)}
+  textarea{resize:vertical;min-height:88px;line-height:1.6}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:720px){.grid2{grid-template-columns:1fr}}
+  .pill{display:inline-block;background:var(--surface-2);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--muted)}
+  .pill.checked{background:var(--green-soft);color:var(--green)}
+  .pill.awaiting_approval{background:var(--amber-soft);color:var(--amber)}
+  .pill.publish_ready{background:var(--accent-soft);color:#174ea6}
+  .pill.policy_failed{background:var(--red-soft);color:var(--red)}
+  .pill.pending{background:var(--amber-soft);color:var(--amber)}
+  .pill.approved{background:var(--green-soft);color:var(--green)}
+  .pill.rejected{background:var(--red-soft);color:var(--red)}
+  .block{background:var(--surface-soft);border-radius:var(--radius-sm);padding:14px;margin:10px 0}
+  .block h3{margin:0 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .block p{margin:0;font-size:14px;white-space:pre-wrap;word-break:break-word}
+  .checks{list-style:none;margin:0;padding:0}
+  .checks li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--border);font-size:13px}
+  .checks li:first-child{border-top:0}
+  .mark{flex:0 0 18px;text-align:center;font-weight:700}
+  .mark.ok{color:var(--green)}
+  .mark.no{color:var(--red)}
+  .check-detail{color:var(--muted);font-size:12px}
+  .mono{font-family:var(--mono);font-size:12px;word-break:break-all}
+  .empty{color:var(--muted);font-size:14px}
+  .notice{font-size:12px;color:var(--muted);background:var(--cyan-soft);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:12px}
+  .error{color:var(--red);font-size:13px;margin:8px 0 0}
+  .source-row{display:grid;grid-template-columns:1fr 1.2fr auto;gap:8px;margin-bottom:8px}
+  @media (max-width:720px){.source-row{grid-template-columns:1fr}}
+  .funnel-row{display:grid;grid-template-columns:150px 1fr 96px;gap:10px;align-items:center;margin:6px 0;font-size:13px}
+  .bar{height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden}
+  .bar > span{display:block;height:100%;background:var(--accent);border-radius:999px;min-width:2px}
+  .funnel-count{text-align:right;color:var(--muted);font-size:12px}
+  pre.package{background:#0f172a;color:#e2e8f0;border-radius:var(--radius-sm);padding:14px;font-family:var(--mono);font-size:12px;overflow:auto;max-height:340px}
+  .cta-box{border:1px solid var(--border);border-radius:var(--radius);padding:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:#fff}
+  .cta-label{font-size:15px;font-weight:600;color:var(--text-strong)}
+  .cta-price{font-family:var(--mono);font-size:13px;color:var(--muted)}
+  .cta-disabled{font-size:12px;color:var(--muted);background:var(--surface-2);border-radius:999px;padding:8px 14px}
+  .hidden{display:none !important}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  details.disclosure{border-top:1px solid var(--border);margin-top:12px;padding-top:10px}
+  details.disclosure summary{cursor:pointer;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <div>
+      <h1>콘텐츠 스튜디오</h1>
+      <p class="sub">0.5초 훅 → 3초 리텐션 → 정책 검사 → 사람 승인 → 발행 준비물. 실제 업로드는 사람이 직접 합니다.</p>
+    </div>
+    <div class="row">
+      <a href="/" style="font-size:13px;text-decoration:none">← Control Tower</a>
+      <a href="/learning" style="font-size:13px;text-decoration:none">학습 ASI 검토</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="notice" id="template-note">템플릿 가격을 확인하는 중…</div>
+
+  <!-- 1. 만들기 -->
+  <section class="card" aria-labelledby="make-title">
+    <h2 id="make-title">1 · 주제와 근거</h2>
+    <p class="sub">여기 적은 사실만 사용합니다. 출처가 없으면 발행까지 가지 못합니다.</p>
+
+    <label class="field">
+      <span>주제</span>
+      <input id="topic" type="text" maxlength="240" autocomplete="off"
+             value="AI로 콘텐츠 만들어 첫 판매까지" />
+    </label>
+
+    <div class="grid2">
+      <label class="field">
+        <span>보는 사람</span>
+        <input id="audience" type="text" maxlength="160" autocomplete="off"
+               value="퇴근 후 1인 사업을 준비하는 사람" />
+      </label>
+      <label class="field">
+        <span>첫 채널</span>
+        <select id="platform">
+          <option value="instagram">인스타그램 릴스</option>
+          <option value="youtube_shorts">유튜브 쇼츠</option>
+          <option value="tiktok">틱톡</option>
+        </select>
+      </label>
+    </div>
+
+    <label class="field">
+      <span>핵심 포인트 <small>(한 줄에 하나 · 수치를 쓰면 같은 줄에 [출처 1] 표기)</small></span>
+      <textarea id="points">기획은 30분, 촬영은 한 번, 편집은 템플릿으로 끝냅니다 [출처 1]
+첫 주에는 3편만 만들고 1편만 판매 페이지로 보냅니다 [출처 2]
+반응이 없으면 문구를 바꾸고, 반응이 오면 같은 형식을 다시 씁니다</textarea>
+    </label>
+
+    <div class="field">
+      <span style="display:block;font-size:12px;color:var(--muted);margin-bottom:5px">출처 <small>(제목과 http(s) 주소 · 비워 두면 정책 검사에서 막힙니다)</small></span>
+      <div id="sources"></div>
+      <button type="button" class="small" id="add-source">출처 추가</button>
+    </div>
+
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="generate" type="button">초안 만들고 정책 검사</button>
+      <span class="sub" id="generate-note" aria-live="polite"></span>
+    </div>
+    <p class="error" id="generate-error" role="alert" hidden></p>
+  </section>
+
+  <!-- 2. 산출물 + 정책 검사 -->
+  <section class="card hidden" id="artifact-card" aria-labelledby="artifact-title">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <h2 id="artifact-title">2 · 정책 검사를 통과한 산출물</h2>
+        <p class="sub" id="artifact-meta"></p>
+      </div>
+      <span class="pill" id="artifact-status">–</span>
+    </div>
+
+    <div class="block"><h3>0.5초 훅</h3><p id="hook"></p></div>
+    <div class="block"><h3>3초 리텐션</h3><p id="retention"></p></div>
+    <div class="block"><h3>본문</h3><p id="body"></p></div>
+    <div class="block"><h3>출처</h3><div id="source-list"></div></div>
+    <div class="block"><h3>AI 작성 고지</h3><p id="disclosure"></p></div>
+    <div class="block"><h3>CTA · <span id="cta-price"></span></h3><p id="cta-text"></p></div>
+
+    <details class="disclosure">
+      <summary id="checks-summary">정책 검사 결과</summary>
+      <ul class="checks" id="checks"></ul>
+      <p class="sub mono" id="digest"></p>
+    </details>
+
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="publish" type="button">사람 승인 요청</button>
+      <span class="sub" id="publish-note" aria-live="polite"></span>
+    </div>
+    <p class="error" id="publish-error" role="alert" hidden></p>
+  </section>
+
+  <!-- 3. 승인 & 패키지 -->
+  <section class="card hidden" id="approval-card" aria-labelledby="approval-title">
+    <h2 id="approval-title">3 · 승인과 발행 준비물</h2>
+    <p class="sub">승인은 이 산출물의 digest에 묶입니다. 내용이 바뀌면 같은 승인을 쓸 수 없습니다.</p>
+
+    <div id="approval-box" class="hidden">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <strong id="approval-headline">승인 대기</strong>
+          <p class="sub mono" id="approval-detail"></p>
+        </div>
+        <span class="pill pending" id="approval-status">pending</span>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="approve" type="button">승인</button>
+        <button class="danger" id="reject" type="button">거절</button>
+        <span class="sub" id="approval-note" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="package-box" class="hidden">
+      <div class="row" style="justify-content:space-between">
+        <strong>발행 준비 완료</strong>
+        <button class="small" id="copy-package" type="button">JSON 복사</button>
+      </div>
+      <p class="sub" id="package-note"></p>
+      <pre class="package" id="package"></pre>
+    </div>
+  </section>
+
+  <!-- 4. 템플릿 CTA -->
+  <section class="card" aria-labelledby="cta-title">
+    <h2 id="cta-title">4 · 템플릿</h2>
+    <p class="sub">발행물 끝에 붙는 CTA입니다. 결제는 이 화면에서 일어나지 않습니다.</p>
+    <div class="cta-box">
+      <div>
+        <div class="cta-label" id="template-name">HAXAGON 콘텐츠 템플릿</div>
+        <div class="cta-price" id="template-price">–</div>
+      </div>
+      <div id="template-action"></div>
+    </div>
+    <p class="sub" id="template-hint"></p>
+  </section>
+
+  <!-- 5. 퍼널 -->
+  <section class="card" aria-labelledby="funnel-title">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <h2 id="funnel-title">5 · 퍼널 5단계</h2>
+        <p class="sub">노출 → 0.5초 훅 → 3초 리텐션 → CTA 클릭 → 템플릿 리드.</p>
+      </div>
+      <button class="small" id="funnel-refresh" type="button">새로고침</button>
+    </div>
+    <div id="funnel"></div>
+    <p class="sub" id="funnel-conversion"></p>
+    <div class="row" id="funnel-demo" style="margin-top:12px"></div>
+    <p class="sub">아래 버튼은 화면 점검용 기록입니다. 실제 방문자 수가 아닙니다.</p>
+  </section>
+</main>
+
+<script src="/static/session-token.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var STAGES = [
+    ["stage_view", "노출"],
+    ["hook_view", "0.5초 훅 시청"],
+    ["retention_3s", "3초 리텐션"],
+    ["cta_click", "CTA 클릭"],
+    ["template_lead", "템플릿 리드"]
+  ];
+  var STATUS_TEXT = {
+    draft: "초안",
+    checked: "정책 통과",
+    policy_failed: "정책 미통과",
+    awaiting_approval: "승인 대기",
+    publish_ready: "발행 준비 완료"
+  };
+
+  var state = { template: null, artifact: null, approval: null, funnel: null };
+  var auth = window.HaxagonAuth || null;
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function api(path, options, allowRetry) {
+    var init = Object.assign({}, options || {});
+    init.headers = auth
+      ? auth.headers(Object.assign({ "Content-Type": "application/json" }, init.headers || {}))
+      : Object.assign({ "Content-Type": "application/json" }, init.headers || {});
+    return fetch(path, init).then(function (response) {
+      if (response.status === 401 && allowRetry !== false && auth) {
+        return auth
+          .promptToken("이 서버는 접근 토큰을 요구합니다. 서버에 설정한 HAXAGON_AUTH_TOKEN 값을 입력해 주세요.")
+          .then(function (token) {
+            if (!token) throw new Error("접근 토큰이 없어 요청을 보내지 못했습니다.");
+            return api(path, options, false);
+          });
+      }
+      return response.json().catch(function () { return {}; }).then(function (body) {
+        if (!response.ok) {
+          var detail = body && body.detail;
+          var message = typeof detail === "string"
+            ? detail
+            : (detail && detail.message) || (Array.isArray(detail) && detail[0] && detail[0].msg) || response.statusText;
+          var error = new Error(message || "요청을 처리하지 못했습니다.");
+          error.status = response.status;
+          error.detail = detail;
+          throw error;
+        }
+        return body;
+      });
+    });
+  }
+
+  function showError(node, message) {
+    node.hidden = !message;
+    node.textContent = message || "";
+  }
+
+  // ---------------------------------------------------------------- sources
+  function sourceRow(title, url) {
+    var row = el("div", "source-row");
+    var titleInput = el("input");
+    titleInput.type = "text";
+    titleInput.placeholder = "출처 제목";
+    titleInput.maxLength = 200;
+    titleInput.value = title || "";
+    titleInput.setAttribute("aria-label", "출처 제목");
+    var urlInput = el("input");
+    urlInput.type = "url";
+    urlInput.placeholder = "https://…";
+    urlInput.maxLength = 500;
+    urlInput.value = url || "";
+    urlInput.setAttribute("aria-label", "출처 URL");
+    var remove = el("button", "small danger", "삭제");
+    remove.type = "button";
+    remove.addEventListener("click", function () {
+      if (document.querySelectorAll("#sources .source-row").length <= 1) {
+        titleInput.value = "";
+        urlInput.value = "";
+        return;
+      }
+      row.remove();
+    });
+    row.appendChild(titleInput);
+    row.appendChild(urlInput);
+    row.appendChild(remove);
+    return row;
+  }
+
+  function addSource(title, url) {
+    document.getElementById("sources").appendChild(sourceRow(title, url));
+  }
+
+  function collectSources() {
+    var rows = document.querySelectorAll("#sources .source-row");
+    var sources = [];
+    Array.prototype.forEach.call(rows, function (row) {
+      var inputs = row.querySelectorAll("input");
+      var title = inputs[0].value.trim();
+      var url = inputs[1].value.trim();
+      if (!title && !url) return;
+      sources.push({ title: title, url: url });
+    });
+    return sources;
+  }
+
+  // ---------------------------------------------------------------- render
+  function setStatus(node, status) {
+    node.className = "pill " + status;
+    node.textContent = STATUS_TEXT[status] || status;
+  }
+
+  function renderSources(sources) {
+    var box = document.getElementById("source-list");
+    box.textContent = "";
+    if (!sources || !sources.length) {
+      box.appendChild(el("p", "empty", "출처가 없습니다."));
+      return;
+    }
+    sources.forEach(function (source, index) {
+      var p = el("p");
+      p.appendChild(el("span", "mono", "[출처 " + (index + 1) + "] "));
+      var link = el("a", null, source.title);
+      link.href = source.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      p.appendChild(link);
+      if (source.publisher) p.appendChild(el("span", "check-detail", " · " + source.publisher));
+      box.appendChild(p);
+    });
+  }
+
+  function renderChecks(policy) {
+    var list = document.getElementById("checks");
+    list.textContent = "";
+    var passed = (policy.checks || []).filter(function (item) { return item.passed; }).length;
+    var total = (policy.checks || []).length;
+    document.getElementById("checks-summary").textContent =
+      "정책 검사 " + passed + "/" + total + " 통과 · 점수 " + Math.round((policy.score || 0) * 100) + "%" +
+      (policy.notes ? " · " + policy.notes : "");
+
+    (policy.checks || []).forEach(function (item) {
+      var li = el("li");
+      li.appendChild(el("span", "mark " + (item.passed ? "ok" : "no"), item.passed ? "✓" : "✕"));
+      var body = el("div");
+      body.appendChild(el("div", null, item.label));
+      body.appendChild(el("div", "check-detail", item.detail));
+      li.appendChild(body);
+      list.appendChild(li);
+    });
+  }
+
+  function renderCTA(template) {
+    var name = template && template.name ? template.name : "HAXAGON 콘텐츠 템플릿";
+    // The price is configuration and always comes from the API; this page
+    // never hardcodes it, so a price change cannot leave stale copy behind.
+    var label = template && template.label ? template.label : "가격 정보 없음";
+    document.getElementById("template-name").textContent = name;
+    document.getElementById("template-price").textContent = label;
+    document.getElementById("cta-price").textContent = label;
+    document.getElementById("template-note").textContent =
+      template && template.label
+        ? label + " · 템플릿 CTA는 발행물에 이 가격으로 들어갑니다."
+        : "템플릿 가격을 불러오지 못했습니다. 서버 설정을 확인해 주세요.";
+
+    var action = document.getElementById("template-action");
+    action.textContent = "";
+    if (template && template.enabled && template.url) {
+      var link = el("a", "btn", "템플릿 받기");
+      link.href = template.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.style.cssText = "font-size:13px;border:1px solid var(--accent);border-radius:999px;padding:8px 16px;text-decoration:none;display:inline-block";
+      action.appendChild(link);
+      document.getElementById("template-hint").textContent = "신청 링크가 연결되어 있습니다. 결제는 연결된 페이지에서 직접 진행됩니다.";
+    } else {
+      action.appendChild(el("span", "cta-disabled", "판매 페이지 미연결 · 링크 숨김"));
+      document.getElementById("template-hint").textContent =
+        "HAXAGON_TEMPLATE_CTA_URL 을 설정하면 이 자리에 신청 링크가 나타납니다. 지금은 가격 표기만 발행물에 들어갑니다.";
+    }
+  }
+
+  function renderArtifact() {
+    var artifact = state.artifact;
+    var card = document.getElementById("artifact-card");
+    if (!artifact) { card.classList.add("hidden"); return; }
+    card.classList.remove("hidden");
+
+    document.getElementById("artifact-meta").textContent =
+      artifact.engine === "hybrid" ? "생성 엔진: 하이브리드 (" + (artifact.model || "model") + ")" : "생성 엔진: 로컬 결정론";
+    setStatus(document.getElementById("artifact-status"), artifact.status);
+
+    document.getElementById("hook").textContent = artifact.hook_0_5s;
+    document.getElementById("retention").textContent = artifact.retention_3s;
+    document.getElementById("body").textContent = artifact.body || "(본문이 비어 있습니다 — 핵심 포인트를 넣어 주세요)";
+    document.getElementById("disclosure").textContent = artifact.ai_disclosure;
+    document.getElementById("cta-text").textContent = artifact.cta;
+    document.getElementById("checks-summary").textContent = "정책 검사 결과";
+    renderSources(artifact.sources);
+    renderChecks(artifact.policy);
+
+    document.getElementById("digest").textContent = "sha256 " + artifact.artifact_digest;
+
+    var publishButton = document.getElementById("publish");
+    var waiting = artifact.status === "awaiting_approval";
+    var ready = artifact.status === "publish_ready";
+    publishButton.disabled = !artifact.policy.passed || ready;
+    publishButton.textContent = ready
+      ? "발행 준비 완료"
+      : waiting ? "승인 요청 다시 보내기" : "사람 승인 요청";
+    document.getElementById("publish-note").textContent = !artifact.policy.passed
+      ? "정책 검사를 통과하지 못해 발행 요청을 보낼 수 없습니다."
+      : ready
+        ? "사람의 승인을 받았습니다. 아래 3번에서 발행 준비물을 확인하세요."
+        : waiting
+          ? "이미 승인을 기다리는 요청이 있습니다. 아래 3번 카드에서 승인하거나 거절해 주세요."
+          : "정책 검사를 통과했습니다. 발행에는 사람의 승인이 필요합니다.";
+  }
+
+  function renderApproval(approval, statusText) {
+    var box = document.getElementById("approval-box");
+    state.approval = approval;
+    if (!approval) { box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
+    document.getElementById("approval-headline").textContent = statusText || "사람 승인 대기";
+    document.getElementById("approval-detail").textContent =
+      approval.id + " · 요청 digest " + String(approval.request_digest).slice(0, 16) + "…";
+    var pill = document.getElementById("approval-status");
+    pill.className = "pill " + approval.status;
+    pill.textContent = approval.status;
+    var isPending = approval.status === "pending";
+    document.getElementById("approve").disabled = !isPending;
+    document.getElementById("reject").disabled = !isPending;
+  }
+
+  function renderPackage(pkg) {
+    var box = document.getElementById("package-box");
+    if (!pkg) { box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
+    document.getElementById("package-note").textContent = pkg.note || "";
+    document.getElementById("package").textContent = JSON.stringify(pkg, null, 2);
+  }
+
+  function renderFunnel() {
+    var funnel = state.funnel;
+    var box = document.getElementById("funnel");
+    box.textContent = "";
+    if (!funnel) return;
+    var counts = {};
+    (funnel.stages || []).forEach(function (stage) { counts[stage.stage] = stage.count; });
+    var views = funnel.views || 0;
+    STAGES.forEach(function (pair) {
+      var count = counts[pair[0]] || 0;
+      var row = el("div", "funnel-row");
+      row.appendChild(el("span", null, pair[1]));
+      var bar = el("div", "bar");
+      var fill = el("span");
+      var width = views > 0 ? Math.max(2, Math.round((count / views) * 100)) : 2;
+      fill.style.width = width + "%";
+      bar.appendChild(fill);
+      row.appendChild(bar);
+      row.appendChild(el("span", "funnel-count", count + "건"));
+      box.appendChild(row);
+    });
+    var conversion = funnel.conversion || {};
+    document.getElementById("funnel-conversion").textContent =
+      "노출 " + views + "건 기준 · 훅 " + Math.round((conversion.hook_view_rate || 0) * 100) +
+      "% · 3초 " + Math.round((conversion.retention_3s_rate || 0) * 100) +
+      "% · CTA " + Math.round((conversion.cta_click_rate || 0) * 100) +
+      "% · 리드 " + Math.round((conversion.template_lead_rate || 0) * 100) + "%" +
+      (funnel.content_id ? "" : " · 전체 콘텐츠 합계");
+  }
+
+  // ---------------------------------------------------------------- actions
+  function loadTemplate() {
+    return api("/api/content/template").then(function (body) {
+      state.template = body.template;
+      renderCTA(body.template);
+    }).catch(function (error) {
+      document.getElementById("template-note").textContent = error.message;
+    });
+  }
+
+  function loadFunnel() {
+    var path = "/api/content/funnel";
+    if (state.artifact) path += "?content_id=" + encodeURIComponent(state.artifact.id);
+    return api(path).then(function (body) {
+      state.funnel = body;
+      renderFunnel();
+    }).catch(function (error) {
+      document.getElementById("funnel-conversion").textContent = error.message;
+    });
+  }
+
+  function failureText(error) {
+    var detail = error.detail;
+    if (detail && detail.failed_checks && detail.failed_checks.length) {
+      var names = detail.failed_checks.slice(0, 4).map(function (item) { return item.label; });
+      return error.message + " (" + names.join(", ") + ")";
+    }
+    return error.message;
+  }
+
+  function generate() {
+    var button = document.getElementById("generate");
+    var topic = document.getElementById("topic").value.trim();
+    var note = document.getElementById("generate-note");
+    showError(document.getElementById("generate-error"), "");
+    if (topic.length < 2) { showError(document.getElementById("generate-error"), "주제를 2자 이상 적어 주세요."); return; }
+    var points = document.getElementById("points").value.split("\n").map(function (line) {
+      return line.trim();
+    }).filter(function (line) { return line.length > 0; });
+
+    var sources = collectSources();
+    var halfFilled = sources.filter(function (source) {
+      return !source.title || !source.url;
+    });
+    if (halfFilled.length) {
+      showError(document.getElementById("generate-error"), "출처는 제목과 http(s) 주소를 함께 적어 주세요.");
+      return;
+    }
+
+    button.disabled = true;
+    note.textContent = "생성하고 검사하는 중…";
+    api("/api/content/generate", {
+      method: "POST",
+      body: JSON.stringify({
+        topic: topic,
+        audience: document.getElementById("audience").value.trim(),
+        platform: document.getElementById("platform").value,
+        key_points: points,
+        sources: sources
+      })
+    }).then(function (artifact) {
+      state.artifact = artifact;
+      renderArtifact();
+      renderApproval(null);
+      renderPackage(null);
+      note.textContent = artifact.policy.passed
+        ? "정책 검사를 통과했습니다."
+        : "정책 검사에서 막혔습니다. 아래 항목을 고쳐 다시 생성해 주세요.";
+      return loadFunnel();
+    }).catch(function (error) {
+      showError(document.getElementById("generate-error"), failureText(error));
+      note.textContent = "";
+    }).finally(function () {
+      button.disabled = false;
+    });
+  }
+
+  function publish() {
+    if (!state.artifact) return;
+    var button = document.getElementById("publish");
+    var note = document.getElementById("publish-note");
+    showError(document.getElementById("publish-error"), "");
+    button.disabled = true;
+    note.textContent = "게이트에 발행 요청을 보내는 중…";
+    api("/api/content/artifacts/" + encodeURIComponent(state.artifact.id) + "/publish", { method: "POST" })
+      .then(function (result) {
+        state.artifact = result.artifact;
+        renderArtifact();
+        if (result.status === "awaiting_approval") {
+          renderApproval(result.approval, "사람 승인 대기");
+          renderPackage(null);
+          note.textContent = result.message;
+        } else {
+          renderApproval(result.approval, "승인됨");
+          renderPackage(result.package);
+          note.textContent = result.message;
+        }
+        return loadFunnel();
+      })
+      .catch(function (error) {
+        showError(document.getElementById("publish-error"), failureText(error));
+        note.textContent = "";
+        return api("/api/content/artifacts/" + encodeURIComponent(state.artifact.id)).then(function (artifact) {
+          state.artifact = artifact;
+          renderArtifact();
+        }).catch(function () {});
+      })
+      .finally(function () {
+        button.disabled = !state.artifact || !state.artifact.policy.passed || state.artifact.status === "publish_ready";
+      });
+  }
+
+  function review(approve) {
+    if (!state.approval) return;
+    var approvalId = state.approval.id;
+    var note = document.getElementById("approval-note");
+    document.getElementById("approve").disabled = true;
+    document.getElementById("reject").disabled = true;
+    note.textContent = approve ? "승인을 기록하는 중…" : "거절을 기록하는 중…";
+    api("/api/agent/approvals/" + encodeURIComponent(approvalId) + "/review", {
+      method: "POST",
+      body: JSON.stringify({
+        reviewer: "operator",
+        approve: approve,
+        note: approve ? "콘텐츠 스튜디오에서 승인" : "콘텐츠 스튜디오에서 거절"
+      })
+    }).then(function (approval) {
+      renderApproval(approval, approve ? "승인됨" : "거절됨");
+      note.textContent = approve ? "승인되었습니다. 발행 준비물을 만듭니다." : "거절되었습니다.";
+      if (approve) return publish();
+      return null;
+    }).catch(function (error) {
+      note.textContent = error.message;
+    });
+  }
+
+  function recordStage(stage) {
+    if (!state.artifact) return;
+    api("/api/content/funnel", {
+      method: "POST",
+      body: JSON.stringify({ stage: stage, content_id: state.artifact.id, channel: "studio" })
+    }).then(loadFunnel).catch(function (error) {
+      document.getElementById("funnel-conversion").textContent = error.message;
+    });
+  }
+
+  // ---------------------------------------------------------------- wiring
+  document.getElementById("add-source").addEventListener("click", function () { addSource("", ""); });
+  document.getElementById("generate").addEventListener("click", generate);
+  document.getElementById("publish").addEventListener("click", publish);
+  document.getElementById("approve").addEventListener("click", function () { review(true); });
+  document.getElementById("reject").addEventListener("click", function () { review(false); });
+  document.getElementById("funnel-refresh").addEventListener("click", loadFunnel);
+  document.getElementById("copy-package").addEventListener("click", function () {
+    var text = document.getElementById("package").textContent;
+    var button = document.getElementById("copy-package");
+    var done = function () { button.textContent = "복사됨"; window.setTimeout(function () { button.textContent = "JSON 복사"; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () {});
+    }
+  });
+
+  STAGES.forEach(function (pair) {
+    var button = el("button", "small", pair[1] + " 기록");
+    button.type = "button";
+    button.addEventListener("click", function () { recordStage(pair[0]); });
+    document.getElementById("funnel-demo").appendChild(button);
+  });
+
+  addSource("콘텐츠 제작 시간 측정 노트", "https://example.com/notes/time");
+  addSource("1인 창업 첫 주 판매 기록", "https://example.com/records/first-week");
+
+  loadTemplate();
+  loadFunnel();
+})();
+</script>
+</body>
+</html>
