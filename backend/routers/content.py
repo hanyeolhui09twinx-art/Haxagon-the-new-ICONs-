@@ -79,7 +79,12 @@ def generate_content(
     payload: ContentGenerateRequest,
     db: Session = Depends(get_db),
 ) -> ContentArtifactResponse:
-    row = content_service.generate_content(db, payload)
+    try:
+        row = content_service.generate_content(db, payload)
+    except ContentPublishBlocked as exc:
+        # Drafting is an ALLOW action; a BLOCK here means the policy table was
+        # changed, and the honest answer is a refusal rather than a 500.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
     return content_service.to_response(row)
 
 
