@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..database import get_db
+from ..models.content import FUNNEL_STAGE_ORDER
 from ..schemas.sovereignty import SovereigntyState, SovereigntyUpdate
 from ..schemas.task import HealthResponse, StatsResponse
 from ..security.auth import require_api_auth
@@ -92,6 +93,27 @@ def meta(db: Session = Depends(get_db)) -> dict:
             "learning",
             "approval",
         ],
+        # The paid template the content funnel points at. Configuration only:
+        # a label, a price and an optional URL — no payment is ever initiated.
+        "template": {
+            "name": settings.template_name,
+            "price_krw": settings.template_price_krw,
+            "price_label": settings.template_price_label,
+            "currency": settings.template_currency,
+            "vat_included": True,
+            "cta_url": settings.template_cta_url,
+            "cta_enabled": bool(settings.template_cta_url),
+            "note": (
+                ""
+                if settings.template_cta_url
+                else "판매 페이지 URL이 설정되지 않아 CTA 링크는 숨김 상태입니다."
+            ),
+        },
+        "content": {
+            # A failed check always blocks publishing; this is not a toggle.
+            "policy_strict": True,
+            "funnel_stages": [stage.value for stage in FUNNEL_STAGE_ORDER],
+        },
     }
 
 

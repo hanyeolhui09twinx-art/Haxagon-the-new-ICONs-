@@ -101,6 +101,24 @@ class Settings:
         self.min_scenarios: int = 2
         self.max_scenarios: int = 4
 
+        # --- commerce -----------------------------------------------------
+        # The paid template the content funnel points at. Configuration only:
+        # HAXAGON displays the label and counts clicks; it never charges. The
+        # label is derived from the price unless the operator overrides it, so
+        # a price change cannot leave an old price in published copy.
+        self.template_name: str = (
+            os.getenv("HAXAGON_TEMPLATE_NAME", "").strip() or "HAXAGON 콘텐츠 템플릿"
+        )
+        self.template_price_krw: int = max(0, _env_int("HAXAGON_TEMPLATE_PRICE_KRW", 19000))
+        self.template_price_label: str = (
+            os.getenv("HAXAGON_TEMPLATE_PRICE_LABEL", "").strip()
+            or f"{self.template_price_krw:,}원(VAT 포함)"
+        )
+        self.template_currency: str = os.getenv("HAXAGON_TEMPLATE_CURRENCY", "KRW").strip() or "KRW"
+        # Empty until a sales page exists. An empty value keeps the CTA visible
+        # as copy but without a link, rather than pointing at a dead URL.
+        self.template_cta_url: str = os.getenv("HAXAGON_TEMPLATE_CTA_URL", "").strip()
+
         # --- public URL (SEO: robots.txt / sitemap.xml) -------------------
         # Explicit PUBLIC_BASE_URL wins. On Render the platform injects
         # RENDER_EXTERNAL_URL, so a blueprint deploy needs no extra input.

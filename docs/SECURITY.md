@@ -16,7 +16,8 @@
 |---|---|
 | 켜는 법 | `HAXAGON_AUTH_TOKEN=<임의의 긴 문자열>` (별칭 `HAXAGON_API_TOKEN`) |
 | 보호 범위 | `/api/*` 전체 — 단 `/api/health`는 공개 |
-| 공개 경로 | `/`, `/learning`, `/static/*`, `/robots.txt`, `/sitemap.xml`, `/favicon.svg`, `/manifest.webmanifest`, `/openapi.json`, `/docs`, `/redoc`, Google 소유확인 파일 |
+| 공개 경로 | `/`, `/learning`, `/content`, `/static/*`, `/robots.txt`, `/sitemap.xml`, `/favicon.svg`, `/manifest.webmanifest`, `/openapi.json`, `/docs`, `/redoc`, Google 소유확인 파일 |
+| 공개 API (읽기 전용) | `GET /api/content/funnel`(5단계 카운터), `GET /api/content/template`(가격·CTA 설정). 그 밖의 `/api/content/*`(생성·목록·상세·발행·이벤트 기록)는 토큰 필요 |
 | 헤더 | `Authorization: Bearer <token>` |
 | 비교 | `hmac.compare_digest` (상수 시간). 다른 스킴·빈 토큰·공백 포함 토큰은 거부 |
 | 실패 응답 | `401` + `WWW-Authenticate: Bearer realm="haxagon"` |
@@ -102,6 +103,13 @@
 - **실행하지 않음**: 이 게이트는 도구 자격 증명을 갖지 않습니다. `ALLOW`는
   "실행해도 된다"는 결정이며, 응답의 `execution.status`가 `simulated`라고
   정직하게 표시합니다.
+- **콘텐츠 발행에는 사람 승인이 필수**: `publish_content`는 `personal-agent`
+  정책에서 `human_approval_actions`에 속합니다. 게이트 파라미터는
+  `content_id` · `content_digest`(sha256) · 제목 · 채널 이름뿐이며(본문은
+  전달하지 않아 16KiB 상한을 넘지 않습니다), 승인은 그 digest에 묶입니다.
+  발행 시점에 행을 다시 읽어 digest를 재계산하고 정책을 재검사하므로, 승인
+  뒤에 산출물을 고치면 `422`로 거부됩니다. 승인 전에는 상태가
+  `awaiting_approval`에 머물고 발행 준비물이 만들어지지 않습니다.
 
 ---
 
@@ -141,7 +149,7 @@
 
 ## 7. 검증과 CI
 
-- `pytest -v` 287개가 인증·한도·리댁션·게이트·감사 체인·GitHub Models 폴백을 검증합니다.
+- `pytest -v` 357개가 인증·한도·리댁션·게이트·감사 체인·GitHub Models 폴백과 콘텐츠 정책 검사·발행 승인 경계를 검증합니다.
 - `bandit -r backend` 결과는 0 High / 0 Medium / 0 Low입니다(`requirements-dev.txt`에 고정).
 - `scripts/ci.yml`을 `.github/workflows/ci.yml`로 복사하면 push/PR마다 두 게이트가 자동으로 돌아갑니다.
 

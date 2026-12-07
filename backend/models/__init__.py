@@ -2,6 +2,15 @@
 
 from .audit import APPROVAL_STATUSES, AuditEvent, CustosApproval
 from .cache import EvidenceCache
+from .content import (
+    CONTENT_STATUSES,
+    FUNNEL_STAGE_LABELS,
+    FUNNEL_STAGE_ORDER,
+    FUNNEL_STAGES,
+    ContentArtifact,
+    FunnelMetric,
+    FunnelStage,
+)
 from .evidence import Evidence
 from .learning import RULE_KINDS, RULE_STATUSES, RULE_TYPES, KnowledgeRule
 from .memory import MemoryEvent
@@ -19,8 +28,15 @@ from .verification import Verification
 __all__ = [
     "APPROVAL_STATUSES",
     "AuditEvent",
+    "CONTENT_STATUSES",
+    "ContentArtifact",
     "CustosApproval",
     "Evidence",
+    "FUNNEL_STAGES",
+    "FUNNEL_STAGE_LABELS",
+    "FUNNEL_STAGE_ORDER",
+    "FunnelMetric",
+    "FunnelStage",
     "FutureImpact",
     "PlanStep",
     "Proposal",

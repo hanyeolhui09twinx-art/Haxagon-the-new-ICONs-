@@ -22,6 +22,7 @@ from .config import settings
 from .database import init_db
 from .routers import (
     audit_router,
+    content_router,
     learning_router,
     memory_router,
     scenario_analysis_router,
@@ -36,6 +37,9 @@ INDEX_FILE = STATIC_DIR / "index.html"
 # Learning ASI review screen. Served on its own path so it never competes with
 # the Control Tower's single-page surface (and never merges into its files).
 LEARNING_FILE = STATIC_DIR / "learning" / "index.html"
+# Content Studio: draft → policy check → human approval → publish package, with
+# the five-stage funnel. Its own path for the same reason as /learning.
+CONTENT_FILE = STATIC_DIR / "content" / "index.html"
 
 # Google Search Console "HTML file" ownership verification. Google fetches this
 # exact path at the site root and compares the body byte-for-byte, so the file
@@ -119,6 +123,7 @@ def create_app() -> FastAPI:
     app.include_router(scenario_analysis_router)
     app.include_router(learning_router)
     app.include_router(memory_router)
+    app.include_router(content_router)
     app.include_router(audit_router)
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -135,6 +140,11 @@ def create_app() -> FastAPI:
     def learning_review() -> FileResponse:
         """Human approval gate for learned rules, plus raw-memory search."""
         return FileResponse(LEARNING_FILE, media_type="text/html")
+
+    @app.get("/content", include_in_schema=False)
+    def content_studio() -> FileResponse:
+        """Content workflow: draft, policy check, approval, publish package, funnel."""
+        return FileResponse(CONTENT_FILE, media_type="text/html")
 
     @app.get("/manifest.webmanifest", include_in_schema=False)
     def manifest() -> FileResponse:
