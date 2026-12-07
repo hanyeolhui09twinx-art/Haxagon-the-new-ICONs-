@@ -41,10 +41,18 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 
 
 def init_db() -> None:
-    """Create tables if they do not exist (idempotent, safe offline)."""
+    """Create tables if they do not exist (idempotent, safe offline).
+
+    Two layers live in the same file: the ORM tables, and the FTS5 index over
+    the append-only memory log (a virtual table, so it is created here rather
+    than by the ORM). An existing database from an earlier version simply gains
+    the new tables and the index; nothing is altered or dropped.
+    """
     from . import models  # noqa: F401  (register all mappers)
+    from .services import memory_index
 
     Base.metadata.create_all(bind=engine)
+    memory_index.ensure_schema(engine)
 
 
 def get_db() -> Generator[Session, None, None]:

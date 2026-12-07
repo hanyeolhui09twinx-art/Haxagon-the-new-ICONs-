@@ -20,10 +20,19 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import settings
 from .database import init_db
-from .routers import scenario_analysis_router, system_router, tasks_router
+from .routers import (
+    learning_router,
+    memory_router,
+    scenario_analysis_router,
+    system_router,
+    tasks_router,
+)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 INDEX_FILE = STATIC_DIR / "index.html"
+# Learning ASI review screen. Served on its own path so it never competes with
+# the Control Tower's single-page surface (and never merges into its files).
+LEARNING_FILE = STATIC_DIR / "learning" / "index.html"
 
 # Google Search Console "HTML file" ownership verification. Google fetches this
 # exact path at the site root and compares the body byte-for-byte, so the file
@@ -96,6 +105,8 @@ def create_app() -> FastAPI:
     app.include_router(system_router)
     app.include_router(tasks_router)
     app.include_router(scenario_analysis_router)
+    app.include_router(learning_router)
+    app.include_router(memory_router)
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -106,6 +117,11 @@ def create_app() -> FastAPI:
     @app.get("/favicon.svg", include_in_schema=False)
     def favicon() -> FileResponse:
         return FileResponse(STATIC_DIR / "favicon.svg", media_type="image/svg+xml")
+
+    @app.get("/learning", include_in_schema=False)
+    def learning_review() -> FileResponse:
+        """Human approval gate for learned rules, plus raw-memory search."""
+        return FileResponse(LEARNING_FILE, media_type="text/html")
 
     @app.get("/manifest.webmanifest", include_in_schema=False)
     def manifest() -> FileResponse:

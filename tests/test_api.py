@@ -14,16 +14,20 @@ def test_health_reports_offline_engine(client):
 def test_meta_declares_the_thesis_and_sovereignty(client):
     body = client.get("/api/meta").json()
     assert "Composition of Specialized ASIs" in body["thesis"]
-    assert len(body["stages"]) == 8
+    assert len(body["stages"]) == 9
+    assert "learning" in body["stages"]  # Learning ASI owns the rule-extraction stage
     assert body["sovereignty"]["local_first"] is True
     assert body["sovereignty"]["paywall"] is False
     assert body["sovereignty"]["data_contribution"]["enabled"] is False
 
 
-def test_asi_registry_has_five_specialized_modules(client):
+def test_asi_registry_has_six_specialized_modules(client):
     body = client.get("/api/asi-modules").json()
     ids = {module["id"] for module in body["modules"]}
-    assert ids == {"coding", "verification", "industry", "future", "governance"}
+    assert ids == {"coding", "verification", "industry", "future", "learning", "governance"}
+    learning = next(module for module in body["modules"] if module["id"] == "learning")
+    assert learning["stages"] == ["learning"]
+    assert "승인" in learning["description"] or "사람" in learning["description"]
     assert body["orchestrator"]["id"] == "personal-agent-orchestrator"
     for module in body["modules"]:
         assert module["stages"], f"{module['id']} must own at least one stage"
@@ -49,6 +53,9 @@ def test_openapi_schema_is_available(client):
     body = client.get("/openapi.json").json()
     assert "/api/tasks" in body["paths"]
     assert "/api/scenario-analysis/validate" in body["paths"]
+    assert "/api/learning/rules" in body["paths"]
+    assert "/api/learning/extract" in body["paths"]
+    assert "/api/memory/search" in body["paths"]
 
 
 def test_invalid_domain_is_rejected(client):

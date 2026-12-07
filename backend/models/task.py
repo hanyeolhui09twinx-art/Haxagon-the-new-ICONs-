@@ -48,6 +48,10 @@ class StageName(str, enum.Enum):
     SCENARIO_ANALYSIS = "scenario_analysis"
     FUTURE_IMPACT = "future_impact"
     FINAL_VERIFICATION = "final_verification"
+    # The Learning ASI reads the recorded history here and proposes rule
+    # candidates. It never activates one: the approval stage after it is where a
+    # human decides, and only then does a rule join the active knowledge pack.
+    LEARNING = "learning"
     APPROVAL = "approval"
     DONE = "done"
 
@@ -61,6 +65,7 @@ STAGE_ORDER: tuple[StageName, ...] = (
     StageName.SCENARIO_ANALYSIS,
     StageName.FUTURE_IMPACT,
     StageName.FINAL_VERIFICATION,
+    StageName.LEARNING,
     StageName.APPROVAL,
     StageName.DONE,
 )
@@ -74,6 +79,7 @@ STAGE_LABELS: dict[str, str] = {
     StageName.SCENARIO_ANALYSIS.value: "산업·시나리오 분석",
     StageName.FUTURE_IMPACT.value: "장기 영향 분석",
     StageName.FINAL_VERIFICATION.value: "최종 검증",
+    StageName.LEARNING.value: "학습·규칙 추출",
     StageName.APPROVAL.value: "승인 대기",
     StageName.DONE.value: "완료",
 }
@@ -125,7 +131,12 @@ class Task(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
 
     evidence: Mapped[list["Evidence"]] = relationship(  # noqa: F821
-        back_populates="task", cascade="all, delete-orphan", order_by="Evidence.created_at"
+        back_populates="task",
+        cascade="all, delete-orphan",
+        # citation_index is the tie-breaker: a whole evidence set is stamped with
+        # one timestamp, so without it the read-back order (and the numbered
+        # citations built from it) could differ from the order it was written in.
+        order_by="Evidence.created_at, Evidence.citation_index",
     )
     plan_steps: Mapped[list["PlanStep"]] = relationship(  # noqa: F821
         back_populates="task", cascade="all, delete-orphan", order_by="PlanStep.order_index"

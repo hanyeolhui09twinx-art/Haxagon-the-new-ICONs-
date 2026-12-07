@@ -336,13 +336,18 @@ cp .env.example .env && docker compose up -d --build
 | POST | `/api/scenario-analysis/validate` | 엄격 계약 사전 검사 (저장 없음) |
 | POST | `/api/scenario-analysis` | 검증 후 저장 |
 | GET | `/api/scenario-analysis/{id}` | 저장된 분석 |
+| GET | `/learning` | 학습 ASI 검토 화면 (규칙 승인 게이트 + 메모리 검색) |
+| GET/POST | `/api/learning/rules` · `/api/learning/extract` | 규칙 후보 조회 · 추출 (자동 적용 없음) |
+| POST | `/api/learning/rules/{id}/decision` | 승인(→active) · 철회(reject/retire) |
+| GET | `/api/memory/search` · `/api/memory/events` | 원문 이벤트 로그 검색(FTS5) · 조회 |
+| GET | `/api/memory/aggregate` · `/api/memory/stats` | 질의 시점 집계 · 인덱스 상태 |
 
 ## 테스트
 
 ```bash
 pip install -r requirements-dev.txt
 pytest -q
-# 87 passed
+# 144 passed
 ```
 
 테스트가 검증하는 것:
@@ -354,6 +359,10 @@ pytest -q
 - 오프라인 엔진의 결정성과 "실측/휴리스틱" 구분
 - 출처 번호(`citation_index`)·`source_reference`·`observed_at`이 모든 근거에 있고, 시나리오·추천·영향 인용이 실제 출처를 가리키는지
 - 과업 메모리·Evidence Cache 재사용 지표가 실제로 쌓이는지
+- 추가 전용 이벤트 로그가 파이프라인 단계·근거·검증·사람 결정을 모두 남기고, ORM과 DB 트리거 양쪽에서 수정·삭제가 거부되는지
+- 요약이 버린 맥락을 FTS5(한국어 부분/짧은 단어) 검색과 질의 시점 집계로 되찾을 수 있는지, 검색 방식이 응답에 정직하게 표시되는지
+- Learning ASI가 승인·거절·검증 실패·실행 기록에서 규칙 후보를 만들되 자동 적용이 0건인지, 사람이 승인한 규칙만 이후 과업의 근거→시나리오→추천 사슬에 실제로 인용되는지
+- 철회한 규칙이 재추출로 되살아나지 않고, 실측 근거 건수와 신뢰도(Wilson 하한)가 실제 기록과 일치하는지
 - 주권 설정 기본값(기여 꺼짐·전송 없음)과 변경 지속성
 - 자율성 수준(Approval Policy)이 저장되고, `always_confirm`에서는 작업이 확인을 기다린 뒤 실행되는지
 - `robots.txt`·`sitemap.xml`·OpenGraph 메타 태그가 크롤러·검색엔진 요구사항을 만족하는지
@@ -371,7 +380,9 @@ pytest -q
 | 기반 | Uvicorn | BSD-3-Clause |
 | 개발 | pytest, httpx | MIT / BSD-3-Clause |
 | **자체 개발** | Personal AI Agent 오케스트레이터 | — |
-| **자체 개발** | 특화 ASI 5종과 단계 소유권 | — |
+| **자체 개발** | 특화 ASI 6종과 단계 소유권 | — |
+| **자체 개발** | Learning ASI — 규칙 후보 추출 + 사람 승인 게이트 | — |
+| **자체 개발** | 추가 전용 이벤트 로그 + SQLite FTS5 검색/집계 | — |
 | **자체 개발** | Evidence→Scenario→Recommendation 엄격 계약 | — |
 | **자체 개발** | Task 재개 상태·메모리 엔진 | — |
 | **자체 개발** | 결정론적 오프라인 분석 엔진 | — |
@@ -394,11 +405,12 @@ pytest -q
 - **Stage 1 · Core Foundation ASI**: Coding, Security/Hacking, Learning, Watchdog/Monitoring, Integration/Automation, Screen & Data Preservation(Memory), UI & Design
 - **Stage 2 · Domain Expansion ASI**: Management, Macroeconomics, Microeconomics, Market Analysis, Company Analysis, Unified Protocol, Advisory/Counseling
 - v1 완료: Coding · Memory · UI (Stage 1), Industry/Market · Future Impact (Stage 2 확장), Verification · Governance (횡단)
-- v1 부분/예정: Security(정적 점검), Integration(OpenAPI/Docker), Learning·Watchdog(로드맵)
+- v1 완료: Learning (규칙 추출 + 사람 승인 게이트), 추가 전용 메모리 로그 + FTS5
+- v1 부분/예정: Security(정적 점검), Integration(OpenAPI/Docker), Watchdog(로드맵)
 
 단기 로드맵:
 
-- [ ] Learning ASI — 승인·거절·검증 실패에서 규칙 후보를 추출
+- [x] Learning ASI — 승인·거절·검증 실패·실행 기록에서 규칙 후보를 추출하고 사람이 승인한 규칙만 지식팩에 반영
 - [ ] Watchdog ASI — 실행 시간·실패율·비용 급증 감지와 자동 중단
 - [ ] Security ASI 심화 — 샌드박스 재현·패치·회귀 테스트
 - [ ] Integration ASI — CI·티켓·메신저 커넥터
