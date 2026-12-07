@@ -2,6 +2,8 @@
 
 from .evidence import Evidence
 from .cache import EvidenceCache
+from .learning import RULE_KINDS, RULE_STATUSES, RULE_TYPES, KnowledgeRule
+from .memory import MemoryEvent
 from .proposal import PlanStep, Proposal
 from .scenario_analysis import (
     FutureImpact,
@@ -30,4 +32,9 @@ __all__ = [
     "new_id",
     "AppSetting",
     "EvidenceCache",
+    "KnowledgeRule",
+    "MemoryEvent",
+    "RULE_KINDS",
+    "RULE_STATUSES",
+    "RULE_TYPES",
 ]

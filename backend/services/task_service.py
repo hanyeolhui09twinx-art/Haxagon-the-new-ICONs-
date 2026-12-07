@@ -23,6 +23,7 @@ from ..models import (
 from ..schemas.task import TaskCreate
 from ..services.asi_registry import stage_owner
 from ..models.task import STAGE_LABELS, StageName
+from ..services import memory_index
 
 
 def _now() -> datetime:
@@ -56,6 +57,34 @@ def create_task(db: Session, payload: TaskCreate) -> Task:
     db.add(task)
     db.commit()
     db.refresh(task)
+
+    # The raw record, written before any summary exists. Whatever the pipeline
+    # later condenses away stays queryable here.
+    memory_index.append_event(
+        db,
+        event_type="task_created",
+        title=f"과업 접수 · {task.title}",
+        content="\n".join(
+            [
+                f"제목: {task.title}",
+                f"도메인: {task.domain} · 유형: {task.task_type} · 우선순위: {task.priority}",
+                f"설명: {task.description}",
+                "제약: " + (" / ".join(task.constraints) if task.constraints else "없음"),
+                "성공 기준: "
+                + (" / ".join(task.success_criteria) if task.success_criteria else "없음"),
+            ]
+        ),
+        task=task,
+        stage=StageName.INTAKE.value,
+        status="completed",
+        payload={
+            "constraints": list(task.constraints or []),
+            "success_criteria": list(task.success_criteria or []),
+            "task_type": task.task_type,
+            "priority": task.priority,
+        },
+    )
+    db.commit()
     return task
 
 
@@ -105,6 +134,18 @@ def record_stage(
     if status == "completed" and stage not in (task.completed_stages or []):
         task.completed_stages = list(task.completed_stages or []) + [stage]
 
+    memory_index.append_event(
+        db,
+        event_type="stage_completed" if status == "completed" else f"stage_{status}",
+        title=f"{STAGE_LABELS.get(stage, stage)} 단계 · {status}",
+        content=detail or "",
+        task=task,
+        stage=stage,
+        status=status,
+        actor=owner.get("asi_name", "orchestrator"),
+        payload={"asi_id": owner.get("asi_id"), "duration_ms": duration_ms},
+    )
+
 
 def set_stage(db: Session, task: Task, stage: str) -> None:
     task.current_stage = stage
@@ -126,6 +167,17 @@ def record_failure(db: Session, task: Task, stage: str, exc: Exception) -> None:
             "duration_ms": None,
         }
     ]
+    memory_index.append_event(
+        db,
+        event_type="stage_failed",
+        title=f"{STAGE_LABELS.get(stage, stage)} 단계 실패",
+        content=f"{task.error}\n과업: {task.title}\n도메인: {task.domain}",
+        task=task,
+        stage=stage,
+        status="failed",
+        actor=owner.get("asi_name", "orchestrator"),
+        payload={"asi_id": owner.get("asi_id"), "error": task.error, "exception": type(exc).__name__},
+    )
     db.commit()
 
 

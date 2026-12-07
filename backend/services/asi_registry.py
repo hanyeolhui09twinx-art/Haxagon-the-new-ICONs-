@@ -8,13 +8,15 @@ another stage's check.
     Personal AI Agent (orchestrator)
       ├── Coding ASI                  proposal / code generation
       ├── Verification ASI            evidence-first correctness checks
+      ├── Learning ASI                rule candidates from recorded history
       ├── Industry Intelligence ASI   industry & economic change analysis
       ├── Future Impact ASI           long-term scenario & risk analysis
       └── Governance ASI              human-in-the-loop approval gate
 
 Composition, not replacement: the Verification ASI is what allows the Coding
 ASI to be autonomous, and the Governance ASI is what allows either to touch
-something real.
+something real. The Learning ASI proposes; only the Governance ASI (a human)
+can promote what it learned.
 """
 
 from __future__ import annotations
@@ -94,6 +96,20 @@ ASI_MODULES: tuple[ASIModule, ...] = (
         glyph="horizon",
         accent="#c79bff",
         capabilities=("장기 지평", "리스크", "지표 설계"),
+    ),
+    ASIModule(
+        id="learning",
+        name="학습 ASI",
+        english_name="Learning ASI",
+        role="학습",
+        description=(
+            "승인·거절·검증 실패·실행 기록에서 반복 패턴을 규칙 후보로 추출하고, "
+            "사람이 승인한 규칙만 활성 지식팩에 반영합니다. 후보는 스스로를 승격하지 못합니다."
+        ),
+        stages=(StageName.LEARNING.value,),
+        glyph="book",
+        accent="#8fd3ff",
+        capabilities=("패턴 추출", "규칙 후보", "승인 게이트"),
     ),
     ASIModule(
         id="governance",

@@ -12,6 +12,7 @@ overrule another's check.
 |---|---|---|
 | Coding ASI | plan, code/design generation | mark its own output as verified |
 | Verification ASI | evidence collection, contract checks, final gate | write the artifact it verifies |
+| Learning ASI | extract rule candidates from decided tasks, verification results and execution events | activate its own candidates, or change a task without a human approval |
 | Industry & Market Intelligence ASI | industry/economic scenarios | decide whether to ship |
 | Future Impact ASI | 1/3/5-year impact scoring | invent evidence |
 | Approval & Governance ASI | human decision, audit record | approve on the user's behalf |
@@ -30,8 +31,9 @@ intake
                   └─ scenario_analysis (Industry ASI) → scenario_analyses + scenarios + recommendations
                       └─ future_impact (Future Impact ASI) → future_impacts
                           └─ final_verification (Verification ASI) → verifications(stage=final)
-                              └─ approval (Governance ASI) → human decision
-                                  └─ done | rejected | revision → proposal
+                              └─ learning (Learning ASI) → learning_rules(status=pending only)
+                                  └─ approval (Governance ASI) → human decision
+                                      └─ done | rejected | revision → proposal
 ```
 
 ### Resume rules
@@ -123,13 +125,62 @@ a model.
 | POST | `/api/scenario-analysis` | validate + store |
 | GET | `/api/scenario-analysis/{id}` | stored analysis |
 | GET | `/api/scenario-analysis/task/{id}` | latest for a task |
+| GET | `/learning` | Learning ASI review screen (rule gate + memory search) |
+| GET | `/api/learning/rules` | rule candidates / active / retired |
+| GET | `/api/learning/rules/{id}` | one rule with its full contract |
+| POST | `/api/learning/extract` | extract candidates (never activates) |
+| POST | `/api/learning/rules/{id}/decision` | approve (→active) or retire/reject |
+| GET | `/api/learning/summary` | counts, gate limits, last extraction |
+| GET | `/api/memory/search` | full-text search over the raw event log |
+| GET | `/api/memory/events` | raw events (optionally for one task) |
+| GET | `/api/memory/aggregate` | counts grouped by event_type/stage/domain/day/… |
+| GET | `/api/memory/stats` | event count, index backend, tokenizer, first/latest |
 
 ## Data model
 
 `tasks`, `evidence`, `plan_steps`, `proposals`, `verifications`,
 `scenario_analyses`, `scenarios`, `recommendations`, `future_impacts`,
-`app_settings`. All child tables cascade on task deletion; SQLite foreign keys
-and WAL are enabled per connection.
+`learning_rules`, `memory_events`, `app_settings`. All child tables cascade on
+task deletion; SQLite foreign keys and WAL are enabled per connection.
+
+### Append-only task memory (`memory_events`) + FTS5
+
+Summaries are for reading; the record is for querying. Every step writes one
+immutable event before its summary exists — task intake (full description,
+constraints, success criteria), each stage completion or failure, the evidence
+set with every citation title, the proposal, each verification with its failing
+checks and reasons, and every human decision with its note.
+
+* Append-only is enforced twice: ORM `before_update`/`before_delete` hooks raise,
+  and SQLite triggers (`memory_events_no_update`, `memory_events_no_delete`)
+  abort a stray UPDATE/DELETE that bypasses the ORM.
+* `memory_events.task_id` is deliberately **not** a foreign key: the log outlives
+  the task it describes, so deleting a task never erases the audit trail.
+* `memory_events_fts` is an FTS5 table over the same rows. The tokenizer is
+  probed at startup and the best available one is used: `trigram` (Korean
+  substring search), then `unicode61` (prefix search), then a `LIKE` scan. The
+  API reports which one answered (`backend`) instead of pretending.
+* Multi-word queries are AND: terms of 3+ characters go through FTS5 and shorter
+  terms (권한, 비용) are applied as LIKE filters on the same rows, so a Korean
+  two-character word narrows a search instead of emptying it.
+* The index is created/repaired idempotently on startup (`ensure_schema`) and
+  backfills any event row that is missing from it.
+
+### Learned rules (`learning_rules`)
+
+One row per stable content key (`constraint:backend:…`), with the
+Evidence → Scenario → Recommendation contract stored as JSON and the honesty
+fields beside it: `basis=measured` (counts came from recorded rows),
+`projection=heuristic` (the expected effect is an estimate), `support_count`,
+`confidence` (Wilson lower bound at ~90%, not a hand-picked number) and
+`confidence_method`.
+
+State machine: `pending` → `active` (human approve) → `retired` (human retire).
+Extraction can only create or refresh `pending` rows; it never changes `status`,
+`decided_by`, `decided_at` or `decision_note`, and it never resurrects a retired
+rule. Only `active` rules are read by the evidence stage, where they are added as
+`is_simulated=false` evidence and flow on into the proposal and the
+scenario → recommendation citation chain.
 
 ## Citation & provenance (Perplexity-grade)
 
@@ -180,3 +231,13 @@ backup/restore and the v1 support boundary.
 * Single-process SQLite. Fine for a personal agent and small teams; use a
   server database before multi-writer scale.
 * Scenario probabilities are heuristic weights, not calibrated forecasts.
+* Learned rules are pattern statistics over this user's own decisions, not
+  knowledge about the world: three approvals of one constraint is evidence of
+  a preference, not proof that the constraint is correct.
+* The event log is append-only and is never deleted automatically. That is the
+  point (an audit trail you cannot quietly rewrite), but it grows with use:
+  back up `data/haxagon.db` and archive it deliberately rather than pruning
+  rows from the middle.
+* FTS5 quality depends on the SQLite build. Without the trigram tokenizer,
+  Korean substring search degrades to `unicode61` prefix search and then to a
+  `LIKE` scan; `/api/memory/stats` reports which one is live.

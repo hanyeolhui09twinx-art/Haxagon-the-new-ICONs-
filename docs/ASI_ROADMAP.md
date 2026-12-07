@@ -29,10 +29,10 @@
 |---|---|---|---|
 | 1 | **Coding ASI** | 계획 분해, 코드·설계 생성, 리팩터링 제안 | ✅ 구현 (plan, proposal) |
 | 2 | **Security / Hacking ASI** | 공격 표면 점검, 취약점·패치 시나리오, 회귀 위험 | 🟡 부분 (보안 아키타입·정적 스캔 산출물, 검증 게이트) |
-| 3 | **Learning ASI** | 새로운 도메인·논문·장애에서 규칙을 추출해 지식팩 갱신 | ⬜ 예정 (현재는 큐레이션 지식팩 수동 갱신) |
+| 3 | **Learning ASI** | 새로운 도메인·논문·장애에서 규칙을 추출해 지식팩 갱신 | ✅ 구현 (결정·검증·실행 기록에서 규칙 후보 추출 + 사람 승인 게이트) |
 | 4 | **Watchdog / Monitoring ASI** | 실행 중 이상·실패·비용 급증 감지와 자동 중단 | ⬜ 예정 (파이프라인 실패 기록·재개까지) |
 | 5 | **Integration / Automation ASI** | 외부 도구·CI·티켓·메신저 연결, 반복 작업 자동화 | 🟡 부분 (REST/OpenAPI, Docker, export) |
-| 6 | **Screen & Data Preservation (Memory) ASI** | 과업·근거·결정·화면 상태를 잃지 않게 보존 | ✅ 구현 (Task Memory, Evidence Cache, SQLite) |
+| 6 | **Screen & Data Preservation (Memory) ASI** | 과업·근거·결정·화면 상태를 잃지 않게 보존 | ✅ 구현 (Task Memory, Evidence Cache, 추가 전용 이벤트 로그 + FTS5 검색) |
 | 7 | **UI & Design ASI** | 복잡한 기술을 쉬운 화면으로 번역, 접근성 보장 | ✅ 구현 (Control Tower, 단순/기술 보기 분리) |
 
 ## Stage 2 — Domain Expansion ASIs
@@ -57,11 +57,11 @@ v1은 Stage 1의 토대 중 **Coding · Memory · UI**를 완성하고, **Securi
 ```
 Stage 1 (구현/부분)                  v1 파이프라인
   Coding ASI            ──────────  plan → proposal
-  Memory ASI            ──────────  evidence cache · task memory
+  Memory ASI            ──────────  evidence cache · task memory · event log + FTS5
+  Learning ASI          ──────────  learning stage · rule candidates (human gate)
   UI ASI                ──────────  Control Tower (simple / technical)
   Security ASI (부분)   ──────────  security archetype · attack-surface artifact
   Watchdog (예정)       ──────────  stage_log · failure → resume
-  Learning (예정)       ──────────  curated knowledge pack (수동)
   Integration (부분)    ──────────  REST · OpenAPI · Docker · export
 Stage 2 (v1 확장)
   Market/Industry ASI   ──────────  scenario_analysis
@@ -71,17 +71,33 @@ Cross-cutting
   Governance ASI        ──────────  approval
 ```
 
-**정직한 한계**: Learning ASI와 Watchdog ASI는 아직 이름만 있는 로드맵 항목입니다. v1의 “학습”은
-사용자 과업 기록을 근거로 재사용하는 수준이며, 모델 가중치를 스스로 갱신하지 않습니다.
-Security ASI도 실제 익스플로잇 실행기가 아니라 계약·정적 점검 수준입니다.
+**정직한 한계**: Learning ASI는 **모델 가중치를 갱신하지 않습니다**. 승인·거절·검증 실패·실행
+기록에서 결정론적으로 반복 패턴을 세어 규칙 후보를 만들고, 사람이 승인한 규칙만 다음 과업의
+근거로 붙입니다. Watchdog ASI는 아직 로드맵 항목입니다. Security ASI도 실제 익스플로잇
+실행기가 아니라 계약·정적 점검 수준입니다.
+
+## 학습 규칙이 실제로 작동하는 경로
+
+```
+결정 기록(승인·거절) · 검증 결과 · 실행 이벤트   (실측, 건수로 셈)
+        ↓  Learning ASI: 반복 패턴 집계 (신뢰도 = Wilson 하한)
+규칙 후보 (status=pending, 자동 적용 0건)
+        ↓  사람 승인 (누가·언제·왜 기록)
+활성 규칙 (status=active)
+        ↓  근거 수집 단계에서 is_simulated=false 근거로 편입
+제안(evidence_ids) → 시나리오(citation_indices) → 추천(근거 인용)
+```
 
 ## 다음 순서 (권장)
 
-1. **Learning ASI**: 승인·거절·검증 실패를 규칙 후보로 추출하고, 사람이 승인한 규칙만 지식팩에 반영.
-2. **Watchdog ASI**: 실행 시간·실패율·비용 급증을 감지해 자동 중단하고, 재개 지점을 남김.
-3. **Security ASI 심화**: 샌드박스에서 재현·패치·회귀 테스트를 수행하는 폐쇄 루프.
-4. **Integration ASI**: CI·티켓·메신저 커넥터를 계약 기반으로 추가.
-5. **Stage 2 확장**: Market → Company → Management → Macro/Micro → Advisory 순.
+1. **Watchdog ASI**: 실행 시간·실패율·비용 급증을 감지해 자동 중단하고, 재개 지점을 남김.
+2. **Security ASI 심화**: 샌드박스에서 재현·패치·회귀 테스트를 수행하는 폐쇄 루프.
+3. **Integration ASI**: CI·티켓·메신저 커넥터를 계약 기반으로 추가.
+4. **Stage 2 확장**: Market → Company → Management → Macro/Micro → Advisory 순.
+
+> 2026-12-07: Learning ASI 구현 완료 — 단계 소유권(`learning`), 규칙 후보 추출(결정·검증·
+> 실행 기록), 사람 승인 게이트(`/learning`, `/api/learning/*`), 추가 전용 메모리 로그 +
+> SQLite FTS5 검색(`/api/memory/*`). 자동 적용은 코드 경로에 존재하지 않습니다.
 
 ## 새 ASI를 추가하는 체크리스트
 

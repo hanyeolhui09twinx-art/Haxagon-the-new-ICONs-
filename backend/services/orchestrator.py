@@ -35,6 +35,7 @@ from ..models import (
 )
 from ..schemas.scenario_analysis import ScenarioAnalysisRequest
 from ..services import future_impact_service as engine
+from ..services import learning_service, memory_index
 from ..services.analysis_service import store_analysis
 from ..services.asi_registry import module_for_stage, stage_owner
 from ..services import evidence_cache_service
@@ -50,6 +51,7 @@ WORK_STAGES: tuple[str, ...] = (
     StageName.SCENARIO_ANALYSIS.value,
     StageName.FUTURE_IMPACT.value,
     StageName.FINAL_VERIFICATION.value,
+    StageName.LEARNING.value,
 )
 
 
@@ -146,6 +148,15 @@ class PersonalAgentOrchestrator:
                 return False
             record = self._verification_for("final")
             return record is not None and record.created_at >= analysis.created_at and record.verdict != "fail"
+        if stage == StageName.LEARNING.value:
+            # Extraction is deterministic and cheap, but re-reading the same
+            # history on every resume would only duplicate work: one completed
+            # pass per task is enough.
+            return any(
+                entry.get("stage") == StageName.LEARNING.value
+                and entry.get("status") == "completed"
+                for entry in (self.task.stage_log or [])
+            )
         return False
 
     # ------------------------------------------------------------------
@@ -156,10 +167,23 @@ class PersonalAgentOrchestrator:
         memory = memory_evidence_draft(self.db, self.task)
         if memory is not None:
             drafts.insert(1, memory)
+        # Only rules a human approved reach this point. Pending candidates are
+        # inert on purpose, so a new rule can never change today's task silently.
+        learned = learning_service.active_rule_drafts(self.db, self.task)
+        if learned:
+            drafts[1:1] = learned
         now = _now()
+        # One timestamp for the whole set: evidence rows are read back ordered by
+        # ``created_at``, so mixing per-draft timestamps would reorder the list
+        # and break the citation numbering the UI shows.
+        for draft in drafts:
+            draft["created_at"] = now
         hits = 0
         for index, draft in enumerate(drafts, start=1):
-            payload, hit = evidence_cache_service.get_or_store(self.db, draft)
+            if draft.pop("_no_cache", False):
+                payload, hit = dict(draft), False
+            else:
+                payload, hit = evidence_cache_service.get_or_store(self.db, draft)
             payload.pop("created_at", None)
             hits += int(hit)
             payload["citation_index"] = index
@@ -167,7 +191,7 @@ class PersonalAgentOrchestrator:
             self.db.add(
                 Evidence(
                     task_id=self.task.id,
-                    created_at=draft.get("created_at", now),
+                    created_at=now,
                     from_cache=hit,
                     **payload,
                 )
@@ -175,9 +199,31 @@ class PersonalAgentOrchestrator:
         self.db.commit()
         real = sum(1 for item in drafts if not item.get("is_simulated"))
         memory_note = " · 과업 메모리 재사용" if memory is not None else ""
+        learned_note = f" · 학습 규칙 {len(learned)}건 적용" if learned else ""
+        memory_index.append_event(
+            self.db,
+            event_type="evidence_collected",
+            title=f"근거 {len(drafts)}건 수집 (실측 {real} · 휴리스틱 {len(drafts) - real})",
+            content="\n".join(
+                f"[{index}] {draft['title']} — {draft.get('excerpt', '')[:160]}"
+                for index, draft in enumerate(drafts, start=1)
+            ),
+            task=self.task,
+            stage=StageName.EVIDENCE.value,
+            status="completed",
+            payload={
+                "titles": [draft["title"] for draft in drafts],
+                "measured": real,
+                "heuristic": len(drafts) - real,
+                "cache_hits": hits,
+                "task_memory": memory is not None,
+                "learned_rules": len(learned),
+            },
+        )
+        self.db.commit()
         return (
             f"{len(drafts)}건 수집 · 실측 {real}건 / 내장 휴리스틱 {len(drafts) - real}건"
-            f" · 캐시 재사용 {hits}건{memory_note}"
+            f" · 캐시 재사용 {hits}건{memory_note}{learned_note}"
         )
 
     def _stage_plan(self) -> str:
@@ -218,6 +264,23 @@ class PersonalAgentOrchestrator:
         )
         self.db.add(proposal)
         self.task.needs_proposal = False
+        memory_index.append_event(
+            self.db,
+            event_type="proposal_generated",
+            title=f"제안 v{version} · {proposal.title}",
+            content="\n".join(
+                [
+                    f"요약: {proposal.summary}",
+                    f"접근: {proposal.approach}",
+                    "산출물: " + ", ".join(str(item.get("path", "")) for item in payload["artifacts"]),
+                    "위험: " + (" / ".join(str(item) for item in payload["risks"]) or "없음"),
+                ]
+            ),
+            task=self.task,
+            stage=StageName.PROPOSAL.value,
+            status="completed",
+            payload={"proposal_id": proposal.id, "version": version, "engine": proposal.engine},
+        )
         self.db.commit()
         return (
             f"{version}번째 제안 생성 · 산출물 {len(payload['artifacts'])}개 · "
@@ -250,6 +313,7 @@ class PersonalAgentOrchestrator:
             created_at=_now(),
         )
         self.db.add(record)
+        self._log_verification(record, result)
         self.db.commit()
         if result["verdict"] == "fail":
             self.task.status = TaskStatus.FAILED
@@ -324,23 +388,51 @@ class PersonalAgentOrchestrator:
             "1·3·5년 지평 산정"
         )
 
+    def _log_verification(self, record: Verification, result: dict) -> None:
+        """Keep the verification detail in the append-only log, not just the row."""
+        verdict = result["verdict"]
+        failed = [
+            f"{check.get('label') or check.get('id')}: {check.get('detail', '')}"
+            for check in result.get("checks", [])
+            if not check.get("passed")
+        ]
+        memory_index.append_event(
+            self.db,
+            event_type=f"verification_{verdict}",
+            title=f"검증 {verdict} · {record.stage} · 점수 {record.score:.2f}",
+            content="\n".join(
+                [f"검증 노트: {record.notes}"]
+                + (["통과하지 못한 항목:", *failed] if failed else ["통과하지 못한 항목: 없음"])
+            ),
+            task=self.task,
+            stage=StageName.FINAL_VERIFICATION.value if record.stage == "final" else StageName.VERIFICATION.value,
+            status=verdict,
+            payload={
+                "verification_id": record.id,
+                "stage": record.stage,
+                "score": record.score,
+                "verdict": verdict,
+                "failed_checks": [check.get("id") for check in result.get("checks", []) if not check.get("passed")],
+            },
+        )
+
     def _stage_final_verification(self) -> str:
         analysis = self._latest_analysis()
         impact = self._latest_impact()
         evidence = self._evidence()
         result = engine.verify_final(self.task, analysis, impact, evidence)
-        self.db.add(
-            Verification(
-                task_id=self.task.id,
-                proposal_id=None,
-                stage="final",
-                verdict=result["verdict"],
-                score=result["score"],
-                checks=result["checks"],
-                notes=result["notes"],
-                created_at=_now(),
-            )
+        record = Verification(
+            task_id=self.task.id,
+            proposal_id=None,
+            stage="final",
+            verdict=result["verdict"],
+            score=result["score"],
+            checks=result["checks"],
+            notes=result["notes"],
+            created_at=_now(),
         )
+        self.db.add(record)
+        self._log_verification(record, result)
         self.db.commit()
         if result["verdict"] == "fail":
             self.task.status = TaskStatus.FAILED
@@ -348,6 +440,23 @@ class PersonalAgentOrchestrator:
             self.db.commit()
             raise GateBlocked(self.task.error)
         return f"최종 검증 {result['verdict']} · 점수 {result['score']:.2f}"
+
+    def _stage_learning(self) -> str:
+        """Learning ASI: propose rule candidates. Never activate them."""
+        result = learning_service.extract(
+            self.db, trigger="pipeline", task=self.task, skip_if_unchanged=True
+        )
+        self.db.commit()
+        if result.get("skipped"):
+            return (
+                f"새 결정 기록이 없어 추출을 생략했습니다 · 대기 {result['pending']}건 · "
+                f"활성 {result['active']}건(자동 적용 없음)"
+            )
+        return (
+            f"규칙 후보 {result['created']}건 신규 · {result['updated']}건 갱신 · "
+            f"대기 {result['pending']}건 · 활성 {result['active']}건 "
+            "(사람이 승인하기 전에는 어떤 규칙도 적용되지 않습니다)"
+        )
 
     # ------------------------------------------------------------------
     # Run loop
@@ -360,6 +469,7 @@ class PersonalAgentOrchestrator:
         StageName.SCENARIO_ANALYSIS.value: _stage_scenario_analysis,
         StageName.FUTURE_IMPACT.value: _stage_future_impact,
         StageName.FINAL_VERIFICATION.value: _stage_final_verification,
+        StageName.LEARNING.value: _stage_learning,
     }
 
     def _mark_skipped(self, stage: str) -> None:
@@ -515,6 +625,40 @@ def decide(
         )
     else:  # pragma: no cover - guarded by the schema
         raise ValueError(f"알 수 없는 결정입니다: {decision}")
+
+    # The human decision is the most important event in the log: it is what the
+    # Learning ASI later learns from, and what an audit has to be able to find.
+    proposal = task.latest_proposal
+    memory_index.append_event(
+        db,
+        event_type={
+            "approve": "decision_approved",
+            "reject": "decision_rejected",
+            "revision": "decision_revision",
+        }[decision],
+        title=f"{dict(approve='승인', reject='거절', revision='수정 요청')[decision]} · {task.title}",
+        content="\n".join(
+            [
+                f"과업: {task.title} (도메인 {task.domain}, 유형 {task.task_type})",
+                f"설명: {task.description}",
+                f"결정: {decision} · {approver}" + (f" · 사유: {note}" if note else ""),
+                "제약: " + (" / ".join(task.constraints) if task.constraints else "없음"),
+                f"검증 점수(종합 확신도): {task.confidence:.2f} · 수정 {task.revision_count}회",
+                f"제안: {proposal.title if proposal else '없음'}",
+            ]
+        ),
+        task=task,
+        stage=StageName.APPROVAL.value,
+        status=task.status.value,
+        actor=approver,
+        payload={
+            "decision": decision,
+            "note": note,
+            "proposal_id": proposal.id if proposal else None,
+            "confidence": task.confidence,
+            "constraints": list(task.constraints or []),
+        },
+    )
 
     db.commit()
     db.refresh(task)

@@ -72,6 +72,7 @@ def meta(db: Session = Depends(get_db)) -> dict:
             "scenario_analysis",
             "future_impact",
             "final_verification",
+            "learning",
             "approval",
         ],
     }
