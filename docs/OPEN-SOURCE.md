@@ -12,6 +12,7 @@ No copyleft, no source-available, no "open core" SDK, no CDN at runtime.
 | [Pydantic](https://github.com/pydantic/pydantic) | >=2.7,<3.0 | MIT | Strict schemas and validation |
 | [SQLAlchemy](https://github.com/sqlalchemy/sqlalchemy) | >=2.0,<3.0 | MIT | ORM and SQLite persistence |
 | [Uvicorn](https://github.com/encode/uvicorn) | >=0.30,<1.0 | BSD-3-Clause | ASGI server |
+| [httpx](https://github.com/encode/httpx) | >=0.27,<1.0 | BSD-3-Clause | Outbound HTTPS for the optional LLM hook |
 
 ## Development dependencies
 
@@ -19,6 +20,7 @@ No copyleft, no source-available, no "open core" SDK, no CDN at runtime.
 |---|---|---|
 | [pytest](https://github.com/pytest-dev/pytest) | MIT | Test runner |
 | [httpx](https://github.com/encode/httpx) | BSD-3-Clause | TestClient transport |
+| [bandit](https://github.com/PyCQA/bandit) | Apache-2.0 | Security scan (CI + local) |
 
 ## Runtime assets
 
@@ -36,6 +38,10 @@ run with the network unplugged.
 * Deterministic offline analysis engine and knowledge pack
 * Sovereignty/data-contribution preference model
 * Control Tower UI
+* Security layer: bearer-token auth, per-client rate limiting, outbound
+  redaction, and the authorization gate with its hash-chained audit log
+  (the gate's design follows the user's own public Custos AI project; the code
+  here is an independent in-process implementation)
 
 ## Trademarks and attribution
 

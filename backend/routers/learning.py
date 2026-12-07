@@ -23,6 +23,8 @@ from ..schemas.learning import (
     RuleListResponse,
     RuleOut,
 )
+from ..security.auth import require_api_auth
+from ..security.custos_gate import record_human_decision
 from ..services import learning_service
 
 router = APIRouter(prefix="/api/learning", tags=["learning"])
@@ -81,7 +83,11 @@ def get_rule(rule_id: str, db: Session = Depends(get_db)) -> RuleOut:
     return RuleOut.model_validate(rule)
 
 
-@router.post("/extract", response_model=ExtractResponse)
+@router.post(
+    "/extract",
+    response_model=ExtractResponse,
+    dependencies=[Depends(require_api_auth)],
+)
 def extract(
     apply: bool = Query(
         default=False,
@@ -102,7 +108,11 @@ def extract(
     return ExtractResponse(**result)
 
 
-@router.post("/rules/{rule_id}/decision", response_model=RuleDecisionResponse)
+@router.post(
+    "/rules/{rule_id}/decision",
+    response_model=RuleDecisionResponse,
+    dependencies=[Depends(require_api_auth)],
+)
 def decide_rule(
     rule_id: str,
     payload: RuleDecisionRequest,
@@ -121,6 +131,17 @@ def decide_rule(
         )
     except ValueError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+
+    record_human_decision(
+        db,
+        actor=payload.approver,
+        action="decide_rule",
+        resource=f"rule:{rule.id}",
+        decision={"approve": "APPROVED", "retire": "RETIRED", "reject": "REJECTED"}[
+            payload.decision
+        ],
+        reason=payload.note,
+    )
 
     message = (
         "규칙을 활성 지식팩으로 승격했습니다. 다음 과업부터 이 규칙이 근거로 붙습니다."

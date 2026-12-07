@@ -1,0 +1,59 @@
+# HAXAGON CI — copy this file to .github/workflows/ci.yml to activate it.
+#
+# Why it lives here first: the GitHub App that opened the T-002 pull request has
+# no `workflows` permission, so it cannot create a file under
+# .github/workflows/. A repository owner can add it in one click:
+#
+#   GitHub web UI:  Add file → Create new file → name it `.github/workflows/ci.yml`
+#                   and paste this file's contents.
+#   CLI (owner):    mkdir -p .github/workflows && cp scripts/ci.yml .github/workflows/ci.yml
+#                   git add .github/workflows/ci.yml && git commit -m "ci: add workflow"
+#
+# Once it is in place, every push to main and every pull request runs
+# `pytest -v` and `bandit -r backend`; the scan fails the job on any finding.
+#
+name: CI
+
+# Every push to main and every pull request runs the same two gates a release
+# has to pass: the full test suite, and a security scan with zero tolerance.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-security:
+    name: pytest + bandit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run tests
+        run: python -m pytest -v
+
+      - name: Security scan (bandit)
+        run: python -m bandit -r backend

@@ -172,3 +172,6 @@ class HealthResponse(BaseModel):
     engine: str
     database: str
     offline: bool
+    #: Whether protected API routes need ``Authorization: Bearer <token>``.
+    #: Public on purpose: the UI asks /api/health before it holds a token.
+    auth_required: bool = False

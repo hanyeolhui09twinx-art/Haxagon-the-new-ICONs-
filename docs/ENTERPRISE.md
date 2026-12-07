@@ -78,19 +78,36 @@ v1; poll from your scheduler or call the API from the approval UI you already us
 
 ## 5. Security posture
 
-* **No authentication in v1.** Put HAXAGON behind your reverse proxy with SSO
-  (OIDC/SAML via forward-auth) or keep it on a private network. Do not expose
-  port 8000 to the internet directly.
+* **Bearer-token auth (opt-in).** Set `HAXAGON_AUTH_TOKEN` from your secret
+  store and every `/api` route except `/api/health` requires
+  `Authorization: Bearer <token>`. It is a single operator token — not an
+  identity provider — so keep the reverse proxy with SSO (OIDC/SAML via
+  forward-auth) in front of it, and never expose port 8000 directly. Setting
+  `HAXAGON_ENV=production` (or `HAXAGON_REQUIRE_AUTH=true`) makes the API fail
+  closed if the token is missing.
+* **Request limits.** `HAXAGON_RATE_LIMIT_PER_MIN` (default 120/client) returns
+  `429` with `Retry-After`. In-memory per process: with several workers the
+  limit applies per worker.
+* **Outbound redaction.** LLM prompts and logs are stripped of 14 secret/PII
+  families before they leave the process. See `docs/SECURITY.md`.
+* **Authorization gate + audit chain.** `POST /api/agent/actions` runs a
+  deny-by-default policy with a human-approval queue; every decision lands on a
+  SHA-256 hash chain readable at `GET /api/audit-logs` (verify at
+  `/api/audit-logs/verify`). Good for "who allowed this and when"; not a
+  tamper-proof store — anchor the head hash externally if you need that.
 * **No telemetry.** The app does not phone home. The opt-in data-contribution
   switch only records a preference locally; `transport` is `"none"`.
-* **Secrets**: the only secret is an optional LLM key. Inject it as an
-  environment variable from your secret store; it is never written to SQLite.
+* **Secrets**: the optional LLM token and the API token are environment
+  variables from your secret store; neither is written to SQLite.
 * **Data at rest**: protect the volume with disk encryption and file
   permissions. The container runs as a non-root user (uid 1001).
 * **Prompt/content safety**: all web/API input is validated by Pydantic;
   generated code is stored as data, never executed by HAXAGON.
-* **Supply chain**: runtime dependencies are five permissive packages
-  (FastAPI, Starlette, Pydantic, SQLAlchemy, Uvicorn). See `docs/OPEN-SOURCE.md`.
+* **Supply chain**: runtime dependencies are six permissive packages
+  (FastAPI, Starlette, Pydantic, SQLAlchemy, Uvicorn, httpx). `bandit -r backend`
+  runs from `requirements-dev.txt`, and `scripts/ci.yml` wires the same two
+  gates into GitHub Actions (copy it to `.github/workflows/ci.yml` to activate),
+  with zero High/Medium/Low findings today. See `docs/OPEN-SOURCE.md`.
 
 ## 6. Backup, retention, migration
 

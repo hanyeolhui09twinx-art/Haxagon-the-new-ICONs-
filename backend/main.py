@@ -10,8 +10,8 @@ SQLite file. That is what makes the same build usable as:
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from html import escape as html_escape
 from pathlib import Path
-from xml.sax.saxutils import escape as xml_escape
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,12 +21,15 @@ from fastapi.staticfiles import StaticFiles
 from .config import settings
 from .database import init_db
 from .routers import (
+    audit_router,
     learning_router,
     memory_router,
     scenario_analysis_router,
     system_router,
     tasks_router,
 )
+from .security.middleware import install_security
+from .security.redaction import install_log_redaction
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 INDEX_FILE = STATIC_DIR / "index.html"
@@ -78,6 +81,9 @@ SITEMAP_XML = """<?xml version="1.0" encoding="UTF-8"?>
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    # Every log line under the `haxagon` logger is redacted before it is
+    # written, so a token quoted in a warning cannot end up in a log file.
+    install_log_redaction()
     yield
 
 
@@ -93,12 +99,18 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    # Security runs before CORS is added, so CORS stays the outermost layer and
+    # a 401/429 response still carries the headers a separate frontend reads.
+    install_security(app)
+
     if settings.cors_origins:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=settings.cors_origins,
             allow_credentials=False,
-            allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+            # PUT was missing here while PUT /api/sovereignty existed: a
+            # separate frontend's preflight for it used to fail.
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
             allow_headers=["*"],
         )
 
@@ -107,6 +119,7 @@ def create_app() -> FastAPI:
     app.include_router(scenario_analysis_router)
     app.include_router(learning_router)
     app.include_router(memory_router)
+    app.include_router(audit_router)
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -152,7 +165,7 @@ def create_app() -> FastAPI:
     def sitemap(request: Request) -> Response:
         """Single canonical page: the Control Tower UI at ``/``."""
         return Response(
-            SITEMAP_XML.format(base=xml_escape(public_base_url(request))),
+            SITEMAP_XML.format(base=html_escape(public_base_url(request))),
             media_type="application/xml",
             headers={"Cache-Control": "public, max-age=3600"},
         )

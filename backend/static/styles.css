@@ -1192,6 +1192,34 @@ input, textarea { caret-color: var(--accent); }
   .stat-value { font-size: 1.25rem; }
 }
 
+
+/* Access token panel and dialog -------------------------------------- */
+.token-panel {
+  display: grid; gap: 12px;
+  margin-top: 14px; padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.token-panel .field { max-width: 460px; }
+.token-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.token-remember { font-size: var(--fs-sm); }
+
+.token-dialog {
+  width: min(480px, calc(100vw - 32px));
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 64px rgba(20, 24, 30, 0.28);
+}
+.token-dialog::backdrop { background: rgba(20, 24, 30, 0.45); }
+.token-form { display: grid; gap: 14px; padding: 22px 24px; }
+.token-title { font-size: var(--fs-lg); font-weight: 650; letter-spacing: -0.01em; }
+.token-note { color: var(--muted); font-size: var(--fs-sm); line-height: 1.6; }
+.token-note code { font-size: 0.92em; }
+.token-error { color: var(--red); font-size: var(--fs-sm); }
+
 /* Reduced motion: keep state colours, drop movement ------------------ */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
