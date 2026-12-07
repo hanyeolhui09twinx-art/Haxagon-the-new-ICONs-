@@ -61,10 +61,16 @@
     artifacts: [],
     activeArtifact: 0,
     sovereignty: null,
+    todoConfirm: null,
+    decision: null,
+    homeExpanded: false,
   };
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+  const ICON = (name, extra = "") =>
+    `<svg class="ico ${extra}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 
   // ---------------------------------------------------------------- utils
   function escapeHtml(value) {
@@ -87,12 +93,24 @@
   function fmtDate(value) {
     const date = parseDate(value);
     if (!date) return "–";
-    return date.toLocaleString("ko-KR", {
-      month: "2-digit",
-      day: "2-digit",
+    const now = new Date();
+    const sameDay = (a, b) =>
+      a.getFullYear() === b.getFullYear() &&
+      a.getMonth() === b.getMonth() &&
+      a.getDate() === b.getDate();
+    const time = date.toLocaleTimeString("ko-KR", {
       hour: "2-digit",
       minute: "2-digit",
+      hour12: false,
     });
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    if (sameDay(date, now)) return `오늘 ${time}`;
+    if (sameDay(date, yesterday)) return `어제 ${time}`;
+    if (date.getFullYear() === now.getFullYear()) {
+      return `${date.getMonth() + 1}. ${date.getDate()}. ${time}`;
+    }
+    return `${date.getFullYear()}. ${date.getMonth() + 1}. ${date.getDate()}.`;
   }
 
   function fmtDuration(ms) {
@@ -113,21 +131,33 @@
 
   function toast(message, tone = "") {
     const stack = $("#toast-stack");
+    if (!stack) return;
     const node = document.createElement("div");
-    node.className = `toast ${tone}`;
+    node.className = `toast is-entering ${tone}`.trim();
     node.textContent = message;
     stack.append(node);
+    // Two frames so the entering class is painted before it is removed:
+    // the transition runs from it instead of being skipped.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => node.classList.remove("is-entering"))
+    );
     setTimeout(() => {
-      node.style.opacity = "0";
-      setTimeout(() => node.remove(), 240);
+      node.classList.add("is-leaving");
+      node.addEventListener("transitionend", () => node.remove(), { once: true });
+      setTimeout(() => node.remove(), 500);
     }, 4200);
   }
 
   async function api(path, options = {}) {
-    const response = await fetch(path, {
-      headers: { "Content-Type": "application/json" },
-      ...options,
-    });
+    let response;
+    try {
+      response = await fetch(path, {
+        headers: { "Content-Type": "application/json" },
+        ...options,
+      });
+    } catch {
+      throw new Error("서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
     const text = await response.text();
     let data = null;
     if (text) {
@@ -141,6 +171,9 @@
       let detail = data && data.detail;
       if (Array.isArray(detail)) {
         detail = detail.map((item) => item.msg || JSON.stringify(item)).join(" / ");
+      }
+      if (!detail && response.status >= 500) {
+        detail = "에이전트가 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.";
       }
       throw new Error(detail || `요청 실패 (${response.status})`);
     }
@@ -400,7 +433,6 @@
     const friendly = FRIENDLY_STATUS[task.status] || "진행 중이에요";
     const domain = DOMAIN_LABEL[task.domain] || task.domain;
     return `<button class="task-item" type="button" data-task-id="${escapeHtml(task.id)}">
-      <span class="task-dot ${escapeHtml(task.status)}" aria-hidden="true"></span>
       <span class="task-main">
         <span class="task-title">${escapeHtml(task.title)}</span>
         <span class="task-sub">${escapeHtml(domain)} · ${escapeHtml(friendly)}</span>
@@ -408,7 +440,7 @@
       <span class="task-meta">
         ${statusBadge(task.status)}
         <span class="task-date">${escapeHtml(fmtDate(task.updated_at))}</span>
-        <span class="task-chevron" aria-hidden="true">›</span>
+        <span class="task-chevron" aria-hidden="true">${ICON("chevron-right")}</span>
       </span>
     </button>`;
   }
@@ -416,17 +448,14 @@
   function renderTasks() {
     const tasks = state.tasks || [];
     renderTodo(tasks);
-    const recent = tasks.slice(0, 6);
-    const recentBody = $("#recent-tasks");
-    recentBody.innerHTML = recent.length
-      ? recent.map((task) => taskRow(task)).join("")
-      : `<p class="empty">아직 맡긴 일이 없어요. 위에 하고 싶은 일을 적어 첫 작업을 시작해 보세요.</p>`;
 
     const filtered = state.filter ? tasks.filter((task) => task.status === state.filter) : tasks;
     const body = $("#all-tasks");
-    body.innerHTML = filtered.length
-      ? filtered.map((task) => taskRow(task)).join("")
-      : `<p class="empty">조건에 맞는 작업이 없어요.</p>`;
+    if (body) {
+      body.innerHTML = filtered.length
+        ? filtered.map((task) => taskRow(task)).join("")
+        : `<p class="empty">${tasks.length ? "조건에 맞는 작업이 없어요." : "아직 맡긴 일이 없어요. 홈에서 하고 싶은 일을 적어 첫 작업을 시작해 보세요."}</p>`;
+    }
   }
 
   function renderTodo(tasks) {
@@ -434,20 +463,37 @@
     const list = $("#todo-list");
     if (!panel || !list) return;
     const awaiting = tasks.filter((task) => task.status === "awaiting_approval");
-    panel.hidden = awaiting.length === 0;
+
+    // The first screen carries one line of state, and only when the agent
+    // actually needs the person. The list stays folded behind it.
+    if (!awaiting.length) state.homeExpanded = false;
+    const chip = $("#home-status");
+    const chipText = $("#home-status-text");
+    const chipBtn = $("#home-status-btn");
+    if (chip) chip.hidden = awaiting.length === 0;
+    if (chipText) chipText.textContent = `확인할 일 ${awaiting.length}건`;
+    if (chipBtn) {
+      chipBtn.setAttribute("aria-expanded", state.homeExpanded ? "true" : "false");
+    }
+    panel.hidden = !(awaiting.length && state.homeExpanded);
+
     list.innerHTML = awaiting
-      .map(
-        (task) => `<div class="todo-item">
+      .map((task) => {
+        const confirming = state.todoConfirm === task.id;
+        const actions = confirming
+          ? `<span class="todo-confirm">이 결과를 승인할까요?</span>
+             <button class="btn btn-sm btn-primary" data-action="quick-approve-confirm" data-id="${escapeHtml(task.id)}" type="button">승인</button>
+             <button class="btn btn-sm btn-ghost" data-action="quick-approve-cancel" data-id="${escapeHtml(task.id)}" type="button">취소</button>`
+          : `<button class="btn btn-sm btn-ghost" data-action="quick-review" data-id="${escapeHtml(task.id)}" type="button">다시 검토</button>
+             <button class="btn btn-sm btn-tonal" data-action="quick-approve" data-id="${escapeHtml(task.id)}" type="button">승인하기</button>`;
+        return `<div class="todo-item">
           <div class="todo-main">
             <p class="todo-title">${escapeHtml(task.title)}</p>
             <p class="todo-sub">에이전트가 준비를 마쳤어요 · ${escapeHtml(fmtDate(task.updated_at))}</p>
           </div>
-          <div class="todo-actions">
-            <button class="btn btn-approve" data-action="quick-approve" data-id="${escapeHtml(task.id)}" type="button">승인하기</button>
-            <button class="btn btn-revision" data-action="quick-review" data-id="${escapeHtml(task.id)}" type="button">다시 검토</button>
-          </div>
-        </div>`
-      )
+          <div class="todo-actions">${actions}</div>
+        </div>`;
+      })
       .join("");
   }
 
@@ -486,13 +532,23 @@
     }
   }
 
-  async function quickApprove(taskId) {
-    if (!window.confirm("이 결과를 승인할까요?")) return;
+  function quickApprove(taskId) {
+    state.todoConfirm = taskId;
+    renderTasks();
+  }
+
+  function cancelQuickApprove() {
+    state.todoConfirm = null;
+    renderTasks();
+  }
+
+  async function confirmQuickApprove(taskId) {
     try {
       const result = await api(`/api/tasks/${taskId}/decision`, {
         method: "POST",
         body: JSON.stringify({ decision: "approve", note: "간편 승인", approver: "operator" }),
       });
+      state.todoConfirm = null;
       toast("승인했어요. 수고하셨습니다!", "ok");
       await refresh();
       if (state.currentTask && state.currentTask.id === taskId) {
@@ -507,26 +563,43 @@
   function quickReview(taskId) {
     openTask(taskId).then(() => {
       toast("상세 화면에서 “다시 검토”를 눌러 이유를 적어 주세요.");
-      setTimeout(() => $("#tech-view")?.removeAttribute("open"), 300);
     });
   }
 
   // ---------------------------------------------------------------- drawer
+  let returnFocusTo = null;
+
   function openDrawer() {
-    $("#drawer-backdrop").hidden = false;
+    returnFocusTo = document.activeElement;
+    const backdrop = $("#drawer-backdrop");
+    backdrop.hidden = false;
+    requestAnimationFrame(() => backdrop.classList.add("is-visible"));
     const drawer = $("#task-drawer");
+    drawer.inert = false;
     drawer.classList.add("is-open");
     drawer.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
+    setTimeout(() => $("#drawer-close")?.focus({ preventScroll: true }), 80);
   }
 
   function closeDrawer() {
-    $("#drawer-backdrop").hidden = true;
+    const backdrop = $("#drawer-backdrop");
+    backdrop.classList.remove("is-visible");
+    setTimeout(() => {
+      if (!backdrop.classList.contains("is-visible")) backdrop.hidden = true;
+    }, 200);
     const drawer = $("#task-drawer");
     drawer.classList.remove("is-open");
-    drawer.setAttribute("aria-hidden", "true");
     document.body.style.overflow = "";
     state.currentTask = null;
+    state.decision = null;
+    // Move focus out before the panel leaves the tab order.
+    if (returnFocusTo && document.contains(returnFocusTo)) {
+      returnFocusTo.focus({ preventScroll: true });
+    }
+    returnFocusTo = null;
+    drawer.inert = true;
+    drawer.setAttribute("aria-hidden", "true");
   }
 
   async function openTask(taskId) {
@@ -536,6 +609,7 @@
     try {
       const task = await api(`/api/tasks/${encodeURIComponent(taskId)}`);
       state.currentTask = task;
+      state.decision = null;
       state.artifacts = (task.proposals && task.proposals.length
         ? task.proposals[task.proposals.length - 1].artifacts
         : []) || [];
@@ -649,7 +723,7 @@
         <span class="section-kicker">CODING ASI · ${escapeHtml(proposal.engine)}</span>
       </div>
       <p class="muted">${escapeHtml(proposal.summary)}</p>
-      <p class="muted small" style="margin-top:8px; white-space:pre-line">${escapeHtml(proposal.approach)}</p>
+      <p class="muted small pre-line" style="margin-top:8px">${escapeHtml(proposal.approach)}</p>
       ${
         artifacts.length
           ? `<div class="artifact-tabs" role="tablist">
@@ -663,7 +737,7 @@
             <p class="artifact-purpose">${escapeHtml(active.purpose || "")}</p>
             <div style="position:relative">
               <pre class="code-block"><code>${escapeHtml(active.code || "")}</code></pre>
-              <button class="btn btn-sm copy-btn" data-action="copy" type="button">복사</button>
+              <button class="btn btn-sm copy-btn" data-action="copy" type="button">${ICON("copy")}복사</button>
             </div>`
           : `<p class="muted">산출물이 없습니다.</p>`
       }
@@ -685,7 +759,7 @@
     const passed = record.verdict === "pass";
     return `<div style="margin-top:10px">
       <div class="verdict-row">
-        <span class="verdict-score" style="color:${passed ? "var(--green)" : record.verdict === "warn" ? "var(--amber)" : "var(--red)"}">${pct(record.score)}</span>
+        <span class="verdict-score ${passed ? "is-pass" : record.verdict === "warn" ? "is-warn" : "is-fail"}">${pct(record.score)}</span>
         <span class="badge badge-${passed ? "approved" : record.verdict === "warn" ? "awaiting_approval" : "failed"}">${escapeHtml(title)} · ${escapeHtml(record.verdict)}</span>
         <span class="muted small">${escapeHtml(record.notes)}</span>
       </div>
@@ -693,7 +767,7 @@
         ${(record.checks || [])
           .map(
             (check) => `<div class="check-row">
-              <span class="check-mark ${check.passed ? "pass" : "fail"}">${check.passed ? "✓" : "✕"}</span>
+              <span class="check-mark ${check.passed ? "pass" : "fail"}">${ICON(check.passed ? "check" : "close")}</span>
               <span>${escapeHtml(check.label)} <span class="check-detail">${escapeHtml(check.detail || "")}</span></span>
               <span class="muted small">${check.weight}</span>
             </div>`
@@ -852,6 +926,10 @@
       </div>
       <p class="muted small" style="margin-top:12px">${citationBadges(impact.citation_indices)} ${escapeHtml(impact.narrative)}</p>
       <div class="horizon-list">
+        <div class="horizon-row horizon-head" aria-hidden="true">
+          <span></span>
+          <div class="horizon-bars"><span>경제</span><span>기술</span><span>사회</span><span>규제</span></div>
+        </div>
         ${(impact.horizons || [])
           .map(
             (horizon) => `<div class="horizon-row">
@@ -895,13 +973,52 @@
     failed: "문제가 생겼어요",
   };
 
+  function summaryActions(task) {
+    const canRun = !["awaiting_approval", "approved", "rejected", "running"].includes(task.status);
+    if (task.status === "awaiting_approval") {
+      return `<div class="big-actions">
+        <button class="btn btn-approve" data-action="open-decision" data-decision="approve" type="button">승인하기</button>
+        <button class="btn btn-revision" data-action="open-decision" data-decision="revision" type="button">다시 검토</button>
+        <button class="btn btn-reject" data-action="open-decision" data-decision="reject" type="button">그만두기</button>
+      </div>`;
+    }
+    if (canRun) {
+      return `<div class="big-actions">
+        <button class="btn btn-primary" data-action="run" type="button">${task.status === "failed" ? "다시 해보기" : "계속하기"}</button>
+      </div>`;
+    }
+    return "";
+  }
+
+  const DECISION_COPY = {
+    approve: { question: "이 결과를 승인할까요?", noteLabel: "메모 (선택)", placeholder: "남길 말이 있으면 적어 주세요.", confirm: "승인" },
+    revision: { question: "어디를 다시 해볼까요? 이유를 한 줄로 적어 주세요.", noteLabel: "이유", placeholder: "예: 로그인 실패 화면 안내가 빠졌어요", confirm: "수정 요청" },
+    reject: { question: "왜 그만둘까요? 이유를 한 줄로 적어 주세요.", noteLabel: "이유", placeholder: "예: 이번 분기에는 하지 않기로 했어요", confirm: "그만두기" },
+  };
+
+  function decisionPanel(decision) {
+    const copy = DECISION_COPY[decision.kind] || DECISION_COPY.approve;
+    const rejecting = decision.kind === "reject";
+    return `<div class="decision-panel ${rejecting ? "reject" : ""}">
+      <p>${escapeHtml(copy.question)}</p>
+      <label class="field">
+        <span>${escapeHtml(copy.noteLabel)}</span>
+        <textarea id="approval-note" rows="2" maxlength="500" placeholder="${escapeHtml(copy.placeholder)}"></textarea>
+      </label>
+      <div class="decision-actions">
+        <button class="btn btn-ghost" data-action="decision-cancel" type="button">취소</button>
+        <button class="btn ${rejecting ? "btn-danger" : "btn-primary"}" data-action="decision-confirm" data-decision="${escapeHtml(decision.kind)}" type="button">${escapeHtml(copy.confirm)}</button>
+      </div>
+    </div>`;
+  }
+
   function simpleSummary(task) {
     const analysis = task.scenario_analysis;
     const adopt = analysis
       ? (analysis.recommendations || []).find((rec) => rec.recommendation_type === "adopt")
       : null;
     const friendly = FRIENDLY_STATUS[task.status] || "진행 중이에요";
-    const canRun = !["awaiting_approval", "approved", "rejected", "running"].includes(task.status);
+    const openDecision = state.decision && state.decision.id === task.id ? state.decision : null;
 
     let line;
     if (task.status === "awaiting_approval") line = "에이전트가 결과를 준비했어요. 맞는지 보고 정해 주세요.";
@@ -922,18 +1039,14 @@
       <p class="simple-line">${escapeHtml(line)}</p>
       ${adopt ? `<p class="simple-line muted">에이전트 추천: ${escapeHtml(adopt.title)}</p>` : ""}
       <p class="simple-line muted">확인한 자료 ${sourceCount}개 · 검토 ${checkCount}번 · 지금 단계: ${escapeHtml(task.stage_label || task.current_stage)}</p>
-      <div class="big-actions">
-        ${
-          task.status === "awaiting_approval"
-            ? `<button class="btn btn-approve" data-action="decide" data-decision="approve" type="button">승인하기</button>
-               <button class="btn btn-revision" data-action="decide" data-decision="revision" type="button">다시 검토</button>
-               <button class="btn btn-ghost" data-action="decide" data-decision="reject" type="button">그만두기</button>`
-            : canRun
-            ? `<button class="btn btn-primary" data-action="run" type="button">${task.status === "failed" ? "다시 해보기" : "계속하기"}</button>`
-            : ""
-        }
-      </div>
+      ${openDecision ? decisionPanel(openDecision) : summaryActions(task)}
     </div>`;
+  }
+
+  function renderSummary() {
+    const task = state.currentTask;
+    const node = $("#drawer-summary");
+    if (task && node) node.innerHTML = simpleSummary(task);
   }
 
   function renderDrawer(task) {
@@ -943,8 +1056,8 @@
     $("#drawer-title").textContent = task.title;
     const body = $("#drawer-body");
     body.innerHTML = `
-      ${simpleSummary(task)}
-      ${task.error ? `<div class="drawer-section" style="border-color:var(--red-soft); background:var(--red-soft)"><p class="muted small" style="color:var(--red)">${escapeHtml(task.error)}</p></div>` : ""}
+      <div id="drawer-summary">${simpleSummary(task)}</div>
+      ${task.error ? `<div class="error-section"><p>${escapeHtml(task.error)}</p></div>` : ""}
       <details class="tech-view" id="tech-view">
         <summary>상세 기술 보기 (Technical View) — 근거·점수·파이프라인</summary>
         <div class="tech-body">
@@ -990,29 +1103,20 @@
   async function decide(decision) {
     const task = state.currentTask;
     if (!task) return;
-    let note = ($("#approval-note") || {}).value || "";
-    if ((decision === "reject" || decision === "revision") && note.trim().length < 2) {
-      const answer = window.prompt(
-        decision === "revision"
-          ? "어떻게 다시 해볼까요? 이유를 한 줄로 적어 주세요."
-          : "왜 그만둘까요? 이유를 한 줄로 적어 주세요.",
-        ""
-      );
-      if (answer === null) return;
-      note = answer.trim();
-      if (note.length < 2) {
-        toast("이유를 2자 이상 적어 주세요.", "error");
-        return;
-      }
+    const note = (($("#approval-note") || {}).value || "").trim();
+    if ((decision === "reject" || decision === "revision") && note.length < 2) {
+      toast("이유를 2자 이상 적어 주세요.", "error");
+      $("#approval-note")?.focus();
+      return;
     }
     const labels = { approve: "승인", reject: "거절", revision: "수정 요청" };
-    if (!window.confirm(`이 과업을 ${labels[decision]}할까요?`)) return;
     try {
       const result = await api(`/api/tasks/${task.id}/decision`, {
         method: "POST",
         body: JSON.stringify({ decision, note, approver: "operator" }),
       });
-      toast(result.message, "ok");
+      state.decision = null;
+      toast(result.message || `${labels[decision]}했어요.`, "ok");
       await refresh();
       if (result.task) {
         state.currentTask = result.task;
@@ -1180,9 +1284,14 @@
     $$(".view").forEach((view) => view.classList.add("is-hidden"));
     const view = $(`#view-${name}`);
     if (view) view.classList.remove("is-hidden");
-    $$(".tab").forEach((item) => item.classList.toggle("is-active", item.dataset.nav === name));
+    $$(".tab").forEach((item) => {
+      const active = item.dataset.nav === name;
+      item.classList.toggle("is-active", active);
+      if (active) item.setAttribute("aria-current", "page");
+      else item.removeAttribute("aria-current");
+    });
     if (name === "tasks") renderTasks();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0 });
   }
 
   function bind() {
@@ -1198,10 +1307,14 @@
       setTimeout(() => $("#field-title").focus(), 30);
     });
 
-    $("#voice-task-btn")?.addEventListener("click", startVoiceTask);
+    $("#voice-task-btn")?.addEventListener("click", () => startVoiceTask("dialog"));
     $("#brief-btn")?.addEventListener("click", () => speakBriefing(state.currentTask));
     $("#quick-voice-btn")?.addEventListener("click", () => startVoiceTask("quick"));
     $("#quick-submit")?.addEventListener("click", quickCreate);
+    $("#home-status-btn")?.addEventListener("click", () => {
+      state.homeExpanded = !state.homeExpanded;
+      renderTodo(state.tasks || []);
+    });
     $("#quick-task-input")?.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         event.preventDefault();
@@ -1271,7 +1384,28 @@
     );
     $("#drawer-backdrop").addEventListener("click", closeDrawer);
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && $("#task-drawer").classList.contains("is-open")) closeDrawer();
+      const drawer = $("#task-drawer");
+      if (!drawer.classList.contains("is-open")) return;
+      if (event.key === "Escape") {
+        closeDrawer();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      // Keep keyboard focus inside the open drawer.
+      const focusables = $$(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
+        drawer
+      ).filter((node) => node.offsetParent !== null);
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     });
 
     // Delegated clicks: rows, drawer actions, filters.
@@ -1290,10 +1424,21 @@
       if (action) {
         const kind = action.dataset.action;
         if (kind === "run") runCurrent();
-        if (kind === "decide") decide(action.dataset.decision);
+        if (kind === "open-decision") {
+          state.decision = { id: state.currentTask?.id, kind: action.dataset.decision };
+          renderSummary();
+          setTimeout(() => $("#approval-note")?.focus({ preventScroll: true }), 20);
+        }
+        if (kind === "decision-cancel") {
+          state.decision = null;
+          renderSummary();
+        }
+        if (kind === "decision-confirm") decide(action.dataset.decision);
         if (kind === "copy") copyActiveArtifact();
         if (kind === "brief") speakBriefing(state.currentTask);
         if (kind === "quick-approve") quickApprove(action.dataset.id);
+        if (kind === "quick-approve-confirm") confirmQuickApprove(action.dataset.id);
+        if (kind === "quick-approve-cancel") cancelQuickApprove();
         if (kind === "quick-review") quickReview(action.dataset.id);
         if (kind === "artifact") {
           state.activeArtifact = Number(action.dataset.index);
@@ -1311,7 +1456,11 @@
     $$("[data-filter]").forEach((chip) =>
       chip.addEventListener("click", () => {
         state.filter = chip.dataset.filter;
-        $$("[data-filter]").forEach((item) => item.classList.toggle("is-active", item === chip));
+        $$("[data-filter]").forEach((item) => {
+          const active = item === chip;
+          item.classList.toggle("is-active", active);
+          item.setAttribute("aria-pressed", active ? "true" : "false");
+        });
         renderTasks();
       })
     );
