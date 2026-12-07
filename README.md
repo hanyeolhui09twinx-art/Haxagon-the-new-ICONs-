@@ -157,6 +157,16 @@ v1은 실패한 작업의 이유와 마지막 단계를 남겨 **버튼 한 번�
 - 상단 탐색은 **홈 · 내 작업 · 상세·설정** 세 개뿐입니다. 전문용어·근거 출처·ASI 점수·파이프라인 로그·원본 제안 코드는 작업 상세의 **“상세 기술 보기 (Technical View)”** 접이식 영역에만 있습니다.
 - 고대비 색상, 큰 글자, 키보드 포커스, 스크린리더 라벨을 적용해 7세부터 90세까지 같은 화면을 쓸 수 있게 했습니다.
 
+## 보안 계층 (선택형)
+
+아무것도 설정하지 않으면 예전과 똑같은 로컬 도구입니다. 아래는 필요할 때 켜는 통제이며, 켜는 방법은 환경변수입니다. 자세한 범위와 한계는 [`docs/SECURITY.md`](docs/SECURITY.md)에 그대로 적어 두었습니다.
+
+- **API 토큰 인증**: `HAXAGON_AUTH_TOKEN`을 설정하면 `/api/*`(단 `/api/health`)가 `Authorization: Bearer <token>`을 요구합니다. 비교는 `hmac.compare_digest`(상수 시간)이고, 토큰을 요구하도록 설정했는데 토큰이 없으면 전부 거부합니다(fail-closed). 웹 UI는 401을 만나면 토큰을 한 번 묻고 `sessionStorage`/`localStorage`에만 보관합니다.
+- **요청 한도**: 클라이언트당 분당 120회(설정 가능) 슬라이딩 윈도우. 초과하면 `429` + `Retry-After`. `/api/health`는 예외입니다.
+- **밖으로 나가는 값만 마스킹**: LLM 프롬프트와 로그는 개인키·클라우드 키·GitHub/Google/Slack/Stripe 토큰·JWT·Bearer·DB URL 자격증명·주민번호·전화번호·이메일 **14종**을 `[REDACTED:라벨]`로 바꾼 뒤 나갑니다. 값의 접두사조차 남기지 않습니다.
+- **인가 게이트**: 에이전트의 행동은 거부 우선 정책(`POST /api/agent/actions`)을 통과합니다. 파괴적 행동은 사람 승인 대기열로 가고, 승인은 요청 digest에 묶여 다른 요청에 재사용할 수 없습니다.
+- **해시체인 감사 로그**: 인가·승인·사람 결정이 SHA-256 체인으로 이어집니다(`GET /api/audit-logs`). 행을 고치거나 지우면 `verify`가 실패합니다.
+
 ## 데이터 주권과 데이터 플라이휠
 
 HAXAGON은 **개인이 소유하는 소버린 에이전트**입니다.
@@ -184,7 +194,13 @@ backend/
     task_service.py        과업 CRUD · 단계 기록 · 통계
     llm_provider.py        선택적 LLM 훅 (실패 시 로컬 폴백)
     sovereignty_service.py 주권·기여 설정
-  routers/                 tasks, scenario_analysis, system
+  security/
+    auth.py                Bearer 토큰 검증 (hmac.compare_digest, fail-closed)
+    rate_limit.py          클라이언트별 분당 요청 한도 (슬라이딩 윈도우)
+    redaction.py           비밀·PII 14패턴 마스킹 (프롬프트·로그)
+    custos_gate.py         거부 우선 인가 게이트 · 사람 승인 · SHA-256 해시체인 감사
+    middleware.py          인증·한도·보안 헤더를 한 곳에서 강제
+  routers/                 tasks, scenario_analysis, learning, memory, system, audit
   static/                  Control Tower UI (의존성 없는 HTML/CSS/JS)
 tests/                     핵심 루프·계약·주권·화면·헌장 테스트
 docs/FOUNDING_CHARTER.md   창립 헌장 — 주권·순환·착취 금지·평등권, 그리고 한계
@@ -192,6 +208,8 @@ docs/ARCHITECTURE.md       상태 머신·재개 규칙·계약 상세
 Dockerfile · docker-compose.yml · run_offline.sh · run_offline.bat
 docs/ENTERPRISE.md      기업 도입 체크리스트 (감사·통합·보안·백업)
 docs/ASI_ROADMAP.md     Stage 1/2 특화 ASI 로드맵 · 창업 원칙
+docs/SECURITY.md        보안 모델 — 토큰 인증·마스킹·인가 게이트·감사 체인과 남은 위험
+.github/workflows/ci.yml  push/PR마다 pytest -v + bandit (scripts/ci.yml을 복사해 활성화)
 ```
 
 ## 빠른 시작
@@ -273,8 +291,9 @@ https://render.com/deploy?repo=https://github.com/hanyeolhui09twinx-art/Haxagon-
 > - 파일시스템이 휘발성이라 **재배포·재시작·잠들기 때마다 SQLite 데이터가 초기화됩니다.**
 >   과업·근거·승인 기록을 계속 보관하려면 `render.yaml`의 주석 안내대로 `plan: starter`와
 >   `/data` 디스크를 켜세요(유료).
-> - v1에는 자체 로그인이 없어 **주소를 아는 누구나 과업 목록을 볼 수 있습니다.** 공개 데모로만
->   쓰고, 개인정보·민감정보는 입력하지 마세요.
+> - 토큰을 설정하지 않으면 **주소를 아는 누구나 과업 목록을 볼 수 있습니다.** 공개 데모에 올린다면
+>   Render 대시보드에서 `HAXAGON_AUTH_TOKEN`을 설정하세요(그러면 `/api/*`가 Bearer 토큰을 요구합니다).
+>   그래도 공개 데모에는 개인정보·민감정보를 입력하지 마세요.
 
 **Google Search Console 등록 (색인 요청)**
 
@@ -301,7 +320,7 @@ cp .env.example .env && docker compose up -d --build
 - **통합은 OpenAPI로**: `/docs`(Swagger UI), `/redoc`, `/openapi.json`이 기본 제공됩니다. 기존 티켓·CI·Slack 워크플로에서 `POST /api/tasks`, `POST /api/tasks/{id}/decision`만 호출하면 됩니다.
 - **내보내기**: `GET /api/tasks/{id}/export`가 근거·검증·시나리오·출처·결정을 포함한 전체 JSON을 내려줍니다. 보관·이관·감사 제출용입니다.
 - **제로 락인**: 라이선스 서버, 계정 서버, 데이터 업로드가 없습니다. `data/haxagon.db` 파일과 export JSON이 곧 자산입니다.
-- **권장 배치**: 리버스 프록시(TLS) + 사내 SSO/인증을 앞단에 두세요. v1에는 자체 인증이 없으므로 인터넷에 직접 노출하지 않습니다. 백업은 `/data` 볼륨 스냅샷으로 충분합니다.
+- **권장 배치**: 리버스 프록시(TLS) + 사내 SSO를 앞단에 두고, `HAXAGON_AUTH_TOKEN`으로 API 토큰 인증을 켜세요. 토큰은 사용자 계정·권한 관리가 아니라 **단일 운영자 접근 제어**입니다. 상세: [`docs/SECURITY.md`](docs/SECURITY.md). 백업은 `/data` 볼륨 스냅샷으로 충분합니다.
 - 상세 체크리스트: [`docs/ENTERPRISE.md`](docs/ENTERPRISE.md)
 
 ## 환경변수
@@ -312,10 +331,15 @@ cp .env.example .env && docker compose up -d --build
 |---|---|---|
 | `HAXAGON_DB_PATH` | `./data/haxagon.db` | SQLite 파일 경로 |
 | `HAXAGON_AUTO_RUN` | `true` | 과업 생성 즉시 파이프라인 실행 |
-| `HAXAGON_LLM_PROVIDER` | `none` | `openai-compatible`일 때만 LLM 보강 |
-| `HAXAGON_LLM_BASE_URL` | OpenAI | 호환 엔드포인트 |
-| `HAXAGON_LLM_API_KEY` | 없음 | BYOK 키 |
-| `HAXAGON_LLM_MODEL` | `gpt-4o-mini` | 모델 이름 |
+| `HAXAGON_LLM_PROVIDER` | `none` | `none`이면 오프라인 엔진. `github_models`(프리셋) 또는 그 밖의 값은 OpenAI 호환 엔드포인트 |
+| `HAXAGON_LLM_BASE_URL` | 프리셋 값 | 엔드포인트. `github_models` 프리셋 기본값은 `https://models.github.ai/inference` |
+| `HAXAGON_LLM_API_KEY` | 없음 | BYOK 키. 없으면 `GITHUB_MODELS_TOKEN` → `GITHUB_TOKEN` 순으로 사용 |
+| `HAXAGON_LLM_MODEL` | 프리셋 값 | 모델 이름. `github_models` 프리셋 기본값은 `openai/gpt-4o-mini` |
+| `HAXAGON_LLM_MAX_TOKENS` | `512` | 보강 응답 최대 토큰 |
+| `HAXAGON_AUTH_TOKEN` | 없음 | 설정하면 `/api/*`(단 `/api/health`)가 `Authorization: Bearer <token>`을 요구 |
+| `HAXAGON_API_TOKEN` | 없음 | `HAXAGON_AUTH_TOKEN`의 별칭 |
+| `HAXAGON_REQUIRE_AUTH` | `false` | 토큰이 아직 없어도 인증을 요구(fail-closed). `HAXAGON_ENV=production`이면 기본 `true` |
+| `HAXAGON_RATE_LIMIT_PER_MIN` | `120` | 클라이언트당 분당 요청 수. `0`이면 비활성 |
 | `HAXAGON_CORS_ORIGINS` | 없음 | 별도 프런트엔드용 CORS |
 | `PUBLIC_BASE_URL` | 없음 | `robots.txt`·`sitemap.xml`에 쓸 절대 주소. 미설정 시 `RENDER_EXTERNAL_URL` → 요청 주소 순으로 자동 사용 |
 
@@ -341,13 +365,18 @@ cp .env.example .env && docker compose up -d --build
 | POST | `/api/learning/rules/{id}/decision` | 승인(→active) · 철회(reject/retire) |
 | GET | `/api/memory/search` · `/api/memory/events` | 원문 이벤트 로그 검색(FTS5) · 조회 |
 | GET | `/api/memory/aggregate` · `/api/memory/stats` | 질의 시점 집계 · 인덱스 상태 |
+| POST | `/api/agent/actions` | 에이전트 행동 인가 요청 → `ALLOW`(200) · `HUMAN_APPROVAL`(202) · `BLOCK`(403) |
+| GET/POST | `/api/agent/approvals` · `/api/agent/approvals/{id}/review` | 사람 승인 대기열 · 승인/거절 |
+| GET | `/api/audit-logs` · `/api/audit-logs/verify` | 해시체인 감사 로그 · 체인 무결성 검증 |
 
 ## 테스트
 
 ```bash
 pip install -r requirements-dev.txt
 pytest -q
-# 144 passed
+# 287 passed
+python -m bandit -r backend
+# 0 High, 0 Medium, 0 Low
 ```
 
 테스트가 검증하는 것:
@@ -367,6 +396,12 @@ pytest -q
 - 자율성 수준(Approval Policy)이 저장되고, `always_confirm`에서는 작업이 확인을 기다린 뒤 실행되는지
 - `robots.txt`·`sitemap.xml`·OpenGraph 메타 태그가 크롤러·검색엔진 요구사항을 만족하는지
 - 창립 헌장의 다섯 문장이 문서·README·`상세·설정` 화면에서 어긋나지 않고, 지키지 못한 부분도 함께 적혀 있는지
+- 토큰을 설정했을 때 모든 변경 API와 민감 조회(`/api/memory/events`, `/api/audit-logs`)가 401로 막히고, 올바른 토큰으로만 통과하는지 (`hmac.compare_digest` 검증, 오류 시 fail-closed)
+- 분당 요청 한도가 실제로 429와 `Retry-After`를 돌려주고, `/api/health`는 예외이며, 한도가 창(window)과 함께 풀리는지
+- 밖으로 나가는 LLM 프롬프트에서 비밀키·토큰·주민번호·전화번호·이메일이 `[REDACTED:…]`로 바뀌고, 일반 한국어 과업 문장은 건드리지 않는지
+- 게이트가 미등록 에이전트·미등록 행동·범위 밖 리소스를 거부하고, 파괴적 행동은 사람 승인을 거치며, 원문 자격증명 파라미터를 422로 거부하는지
+- 감사 로그가 SHA-256 해시체인으로 이어지고, 행을 SQL로 고치거나 지우면 검증이 실패하며, ORM으로는 수정·삭제가 아예 거부되는지
+- GitHub Models 프리셋(`models.github.ai/inference`)과 `max_tokens`가 적용되고, 토큰 없음·타임아웃·HTTP 오류·깨진 JSON에서 결정론적 로컬 엔진으로 폴백하는지
 
 ## 오픈소스 기반 vs 자체 개발
 
@@ -394,7 +429,8 @@ pytest -q
 
 - 오프라인 엔진은 **의사결정 지원 프로토타입**입니다. 실제 취약점 스캐너나 재무 모델이 아닙니다.
 - 시나리오 확률은 휴리스틱 가중치이지 보정된 예측이 아닙니다.
-- 인증 계층이 없습니다. localhost 또는 신뢰하는 리버스 프록시 뒤에서만 노출하세요.
+- 인증은 **선택형 단일 토큰**입니다. 사용자 계정·역할·SSO는 없고, 토큰을 설정하지 않으면 예전처럼 인증 없이 동작합니다(localhost 전용). 인터넷에 노출한다면 `HAXAGON_AUTH_TOKEN`과 리버스 프록시 TLS를 함께 쓰세요.
+- 감사 게이트는 인가·기록 계층입니다. 외부 도구 자격 증명을 갖지 않으므로 `ALLOW`는 "실행해도 된다"는 결정이며, 실제 실행은 별도 어댑터가 맡습니다.
 - 단일 프로세스 SQLite입니다. 다중 작성자 규모에서는 서버형 DB로 옮겨야 합니다.
 - 자동 패치는 "제안"까지입니다. 실제 적용·배포는 사람의 승인 뒤에 별도로 붙입니다.
 

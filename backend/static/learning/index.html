@@ -121,6 +121,7 @@
   </form>
 </dialog>
 
+<script src="/static/session-token.js"></script>
 <script>
 (function () {
   "use strict";
@@ -134,17 +135,30 @@
     return node;
   }
 
-  function api(path, options) {
-    return fetch(path, Object.assign({ headers: { "Content-Type": "application/json" } }, options || {}))
-      .then(function (response) {
-        return response.json().then(function (body) {
-          if (!response.ok) {
-            var detail = body && body.detail ? body.detail : response.statusText;
-            throw new Error(typeof detail === "string" ? detail : "요청을 처리하지 못했습니다.");
-          }
-          return body;
-        });
+  var auth = window.HaxagonAuth || null;
+
+  function api(path, options, allowRetry) {
+    var init = Object.assign({}, options || {});
+    init.headers = auth
+      ? auth.headers(Object.assign({ "Content-Type": "application/json" }, init.headers || {}))
+      : Object.assign({ "Content-Type": "application/json" }, init.headers || {});
+    return fetch(path, init).then(function (response) {
+      if (response.status === 401 && allowRetry !== false && auth) {
+        return auth
+          .promptToken("이 서버는 접근 토큰을 요구합니다. 서버에 설정한 HAXAGON_AUTH_TOKEN 값을 입력해 주세요.")
+          .then(function (token) {
+            if (!token) throw new Error("접근 토큰이 없어 요청을 보내지 못했습니다.");
+            return api(path, options, false);
+          });
+      }
+      return response.json().then(function (body) {
+        if (!response.ok) {
+          var detail = body && body.detail ? body.detail : response.statusText;
+          throw new Error(typeof detail === "string" ? detail : "요청을 처리하지 못했습니다.");
+        }
+        return body;
       });
+    });
   }
 
   function counts() {

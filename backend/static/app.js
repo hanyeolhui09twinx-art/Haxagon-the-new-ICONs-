@@ -148,15 +148,31 @@
     }, 4200);
   }
 
-  async function api(path, options = {}) {
+  const auth = window.HaxagonAuth || null;
+
+  /**
+   * API call with the access token attached when the server needs one.
+   *
+   * On 401 we ask for the token once (a single dialog even when several calls
+   * fail together) and retry the same request. With no token configured on the
+   * server this is invisible: no header, no prompt, same requests as before.
+   */
+  async function api(path, options = {}, allowRetry = true) {
     let response;
+    const headers = auth
+      ? auth.headers({ "Content-Type": "application/json", ...(options.headers || {}) })
+      : { "Content-Type": "application/json", ...(options.headers || {}) };
     try {
-      response = await fetch(path, {
-        headers: { "Content-Type": "application/json" },
-        ...options,
-      });
+      response = await fetch(path, { ...options, headers });
     } catch {
       throw new Error("서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
+    if (response.status === 401 && allowRetry && auth) {
+      const token = await auth.promptToken(
+        "이 서버는 접근 토큰을 요구합니다. 서버에 설정한 HAXAGON_AUTH_TOKEN 값을 입력해 주세요."
+      );
+      if (token) return api(path, options, false);
+      throw new Error("접근 토큰이 없어 요청을 보내지 못했어요.");
     }
     const text = await response.text();
     let data = null;
@@ -231,6 +247,7 @@
       renderAsiFlow();
       renderAsiPage(modules);
       renderEngine(meta);
+      renderAccess();
       renderSovereignty();
       $("#orchestrator-name").textContent = modules.orchestrator.name;
       $("#orchestrator-desc").textContent = modules.orchestrator.description;
@@ -241,6 +258,56 @@
       toast(`초기화 실패: ${error.message}`, "error");
     }
     await refresh();
+  }
+
+  function renderAccess() {
+    const badge = $("#auth-badge");
+    const stateBadge = $("#auth-state");
+    const note = $("#auth-note");
+    const info = (state.meta && state.meta.auth) || { required: false, configured: false };
+    const token = auth ? auth.getToken() : "";
+    if (badge) {
+      badge.textContent = info.required ? "토큰 필요" : "열린 로컬 모드";
+      badge.className = info.required ? "badge badge-awaiting_approval" : "badge badge-approved";
+    }
+    if (stateBadge) {
+      stateBadge.textContent = token
+        ? auth && auth.isPersistent()
+          ? "저장됨 · 이 기기"
+          : "저장됨 · 이 탭"
+        : "없음";
+      stateBadge.className = token ? "badge badge-approved" : "badge";
+    }
+    if (note) {
+      if (!info.required) {
+        note.textContent = "이 서버는 토큰 없이 동작합니다. 토큰을 넣어 두어도 무해합니다.";
+      } else if (token) {
+        note.textContent = "토큰이 저장되어 있어요. 모든 API 요청에 자동으로 붙습니다.";
+      } else {
+        note.textContent = "이 서버는 토큰을 요구합니다. 아래에 입력하고 저장해 주세요.";
+      }
+    }
+  }
+
+  function saveTokenFromPanel() {
+    if (!auth) return;
+    const input = $("#auth-token-input");
+    const remember = $("#auth-token-remember");
+    try {
+      const saved = auth.setToken(input.value, remember ? remember.checked : false);
+      input.value = "";
+      toast(saved ? "토큰을 저장했습니다." : "토큰을 비웠습니다.", "ok");
+    } catch (error) {
+      toast(error.message, "error");
+    }
+  }
+
+  function clearSavedToken() {
+    if (!auth) return;
+    auth.clearToken();
+    const input = $("#auth-token-input");
+    if (input) input.value = "";
+    toast("저장한 토큰을 지웠습니다.", "ok");
   }
 
   function renderEngine(meta) {
@@ -1373,6 +1440,12 @@
     });
 
     $("#drawer-close").addEventListener("click", closeDrawer);
+    const tokenSave = $("#auth-token-save");
+    if (tokenSave) tokenSave.addEventListener("click", saveTokenFromPanel);
+    const tokenClear = $("#auth-token-clear");
+    if (tokenClear) tokenClear.addEventListener("click", clearSavedToken);
+    if (auth) auth.onChange(renderAccess);
+
     const contributionToggle = $("#contribution-toggle");
     if (contributionToggle) {
       contributionToggle.addEventListener("change", (event) =>

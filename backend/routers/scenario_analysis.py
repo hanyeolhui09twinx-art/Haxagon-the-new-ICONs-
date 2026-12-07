@@ -17,6 +17,7 @@ from ..schemas.scenario_analysis import (
     ScenarioAnalysisResponse,
     ScenarioValidationResponse,
 )
+from ..security.auth import require_api_auth
 from ..services.analysis_service import store_analysis
 from ..services.llm_provider import llm_provider
 
@@ -32,7 +33,11 @@ def _errors(exc: ValidationError) -> list[str]:
     return messages
 
 
-@router.post("/validate", response_model=ScenarioValidationResponse)
+@router.post(
+    "/validate",
+    response_model=ScenarioValidationResponse,
+    dependencies=[Depends(require_api_auth)],
+)
 def validate_analysis(payload: dict[str, Any] = Body(...)) -> ScenarioValidationResponse:
     """Dry-run the strict contract without storing anything."""
     try:
@@ -53,7 +58,12 @@ def validate_analysis(payload: dict[str, Any] = Body(...)) -> ScenarioValidation
     )
 
 
-@router.post("", response_model=ScenarioAnalysisResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=ScenarioAnalysisResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_api_auth)],
+)
 def create_analysis(
     payload: ScenarioAnalysisRequest,
     db: Session = Depends(get_db),

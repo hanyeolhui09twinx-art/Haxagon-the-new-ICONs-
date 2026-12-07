@@ -17,6 +17,8 @@ from ..schemas.task import (
     TaskDetail,
     TaskSummary,
 )
+from ..security.auth import require_api_auth
+from ..security.custos_gate import record_human_decision
 from ..services import sovereignty_service, task_service
 from ..services.orchestrator import PersonalAgentOrchestrator, decide
 
@@ -27,7 +29,12 @@ def _detail(task) -> TaskDetail:
     return TaskDetail.model_validate(task)
 
 
-@router.post("", response_model=RunResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=RunResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_api_auth)],
+)
 def create_task(payload: TaskCreate, db: Session = Depends(get_db)) -> RunResponse:
     task = task_service.create_task(db, payload)
     always_confirm = sovereignty_service.approval_policy(db) == "always_confirm"
@@ -68,7 +75,11 @@ def get_task(task_id: str, db: Session = Depends(get_db)) -> TaskDetail:
     return _detail(task)
 
 
-@router.post("/{task_id}/run", response_model=RunResponse)
+@router.post(
+    "/{task_id}/run",
+    response_model=RunResponse,
+    dependencies=[Depends(require_api_auth)],
+)
 def run_task(task_id: str, db: Session = Depends(get_db)) -> RunResponse:
     task = task_service.get_task(db, task_id)
     if task is None:
@@ -83,7 +94,11 @@ def run_task(task_id: str, db: Session = Depends(get_db)) -> RunResponse:
     )
 
 
-@router.post("/{task_id}/decision", response_model=RunResponse)
+@router.post(
+    "/{task_id}/decision",
+    response_model=RunResponse,
+    dependencies=[Depends(require_api_auth)],
+)
 def decide_task(task_id: str, payload: ApprovalRequest, db: Session = Depends(get_db)) -> RunResponse:
     task = task_service.get_task(db, task_id)
     if task is None:
@@ -98,6 +113,19 @@ def decide_task(task_id: str, payload: ApprovalRequest, db: Session = Depends(ge
         )
     except ValueError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+
+    # The operator's decision joins the same hash-chained audit log as the
+    # agent's gated actions, so one history answers "who allowed this".
+    record_human_decision(
+        db,
+        actor=payload.approver,
+        action="decide_task",
+        resource=f"task:{task.id}",
+        decision={"approve": "APPROVED", "reject": "REJECTED", "revision": "REVISION_REQUESTED"}[
+            payload.decision
+        ],
+        reason=payload.note,
+    )
 
     message = {
         "approve": "승인되었습니다.",
@@ -134,9 +162,21 @@ def export_task(task_id: str, db: Session = Depends(get_db)) -> JSONResponse:
     )
 
 
-@router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{task_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_api_auth)],
+)
 def delete_task(task_id: str, db: Session = Depends(get_db)) -> None:
     task = task_service.get_task(db, task_id)
     if task is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "과업을 찾을 수 없습니다.")
     task_service.delete_task(db, task)
+    record_human_decision(
+        db,
+        actor="operator",
+        action="delete_task",
+        resource=f"task:{task_id}",
+        decision="DELETED",
+        reason="UI에서 과업을 삭제했습니다.",
+    )

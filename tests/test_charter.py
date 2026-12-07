@@ -55,7 +55,9 @@ def test_charter_is_honest_about_what_v1_does_not_do_yet():
 
     assert "아직 약속인 것" in text
     assert "transport: none" in text  # contribution toggle really sends nothing
-    assert "로그인이 없" in text  # no auth layer in v1
+    # Auth is opt-in: a single operator token, with no accounts/roles/SSO.
+    assert "선택형" in text
+    assert "사용자 계정·역할·SSO는 없" in text
     assert "초기화" in text  # free-plan Render disk is volatile
 
 

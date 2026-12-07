@@ -58,3 +58,26 @@ def sample_task_payload() -> dict:
         "success_criteria": ["로그인 성공 시 액세스 토큰 발급", "잘못된 비밀번호는 401"],
         "auto_run": True,
     }
+
+
+@pytest.fixture(autouse=True)
+def reset_security_state():
+    """Every test starts with auth off, a fresh rate budget, and no limiter state.
+
+    Tests that exercise auth or rate limiting set the values they need on the
+    settings singleton; this fixture puts them back afterwards so one test can
+    never make another one pass (or fail) by accident.
+    """
+    from backend.config import settings
+    from backend.security.rate_limit import reset_rate_limits
+
+    saved = (settings.auth_token, settings.require_auth, settings.rate_limit_per_min)
+    settings.auth_token = ""
+    settings.require_auth = False
+    settings.rate_limit_per_min = 120
+    reset_rate_limits()
+    try:
+        yield
+    finally:
+        settings.auth_token, settings.require_auth, settings.rate_limit_per_min = saved
+        reset_rate_limits()

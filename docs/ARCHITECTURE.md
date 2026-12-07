@@ -88,11 +88,57 @@ same analysis, so a decision can be reproduced later.
 
 ## Optional LLM
 
-`HAXAGON_LLM_PROVIDER=openai-compatible` enables narrative enrichment only.
-The provider cannot add evidence ids, cannot bypass validation, and any failure
-falls back silently to deterministic text. The response records `engine` so a
-reader knows whether a human-readable paragraph came from the local engine or
-a model.
+`HAXAGON_LLM_PROVIDER` enables narrative enrichment only. Two shapes are
+supported:
+
+* `github_models` — the GitHub Models preset. Base URL
+  `https://models.github.ai/inference`, default model `openai/gpt-4o-mini`, and
+  the token is read from `HAXAGON_LLM_API_KEY`, `GITHUB_MODELS_TOKEN` or
+  `GITHUB_TOKEN` (first one set wins).
+* any other value — an OpenAI-compatible chat-completions endpoint (local
+  model, BYOK, …). `HAXAGON_LLM_BASE_URL` and `HAXAGON_LLM_MODEL` default to the
+  OpenAI ones.
+
+Regardless of provider:
+
+* The prompt is **redacted before the payload is built** (secrets, tokens and
+  Korean PII → `[REDACTED:…]`); a caller cannot leak a credential by forgetting
+  to clean its input.
+* The base URL must be `http`/`https` with a host. Anything else is refused
+  without a request being attempted.
+* `max_tokens` comes from `HAXAGON_LLM_MAX_TOKENS` (default 512).
+* The provider cannot add evidence ids, cannot bypass validation, and any
+  failure (missing token, timeout, HTTP error, non-JSON body, no `choices`)
+  falls back silently to deterministic text. `/api/meta` reports `llm.ready`
+  and the reason when it is not.
+* The response records `engine` so a reader knows whether a human-readable
+  paragraph came from the local engine or a model.
+
+## Security layer
+
+Three modules, all optional, all enforced in one middleware so a route added
+later cannot slip past:
+
+* `backend/security/auth.py` — bearer token check with `hmac.compare_digest`.
+  Off when no token is configured; fail-closed when `HAXAGON_REQUIRE_AUTH` (or
+  `HAXAGON_ENV=production`) demands one and none exists. `/api/health` and the
+  static surface stay public.
+* `backend/security/rate_limit.py` — per-client sliding window
+  (`HAXAGON_RATE_LIMIT_PER_MIN`, default 120, `0` disables) with `429`,
+  `Retry-After` and `X-RateLimit-*`.
+* `backend/security/redaction.py` — the 14 outbound patterns plus a logging
+  filter on the `haxagon` logger tree.
+
+`backend/security/custos_gate.py` adds an authorization layer between an agent
+and an action: deny-by-default policy, hard-deny rules, a human-approval queue
+bound to the request digest, raw-credential rejection, and an append-only audit
+chain where each row hashes the previous one. `GET /api/audit-logs` returns the
+entries plus a full chain verification; task decisions, rule decisions and
+sovereignty changes are recorded on the same chain.
+
+The honest boundary: this is a single-operator token, not an identity system;
+the audit chain detects tampering rather than preventing it; and the gate
+authorizes but does not execute tools. `docs/SECURITY.md` lists all of it.
 
 ## Sovereignty
 
@@ -135,6 +181,11 @@ a model.
 | GET | `/api/memory/events` | raw events (optionally for one task) |
 | GET | `/api/memory/aggregate` | counts grouped by event_type/stage/domain/day/… |
 | GET | `/api/memory/stats` | event count, index backend, tokenizer, first/latest |
+| POST | `/api/agent/actions` | gate one agent action → ALLOW / HUMAN_APPROVAL / BLOCK |
+| GET | `/api/agent/approvals` | approvals waiting for a person (expired excluded) |
+| POST | `/api/agent/approvals/{id}/review` | approve or reject, recorded on the chain |
+| GET | `/api/audit-logs` | newest-first audit entries + chain verification |
+| GET | `/api/audit-logs/verify` | chain integrity only |
 
 ## Data model
 
@@ -225,9 +276,10 @@ backup/restore and the v1 support boundary.
 
 * The offline engine is a decision-support prototype, not a live vulnerability
   scanner and not a financial model.
-* No authentication layer: the Control Tower is designed to run on localhost or
-  behind your own reverse proxy. Do not expose it to the public internet without
-  adding auth.
+* Authentication is a single optional bearer token (`HAXAGON_AUTH_TOKEN`). With
+  no token the Control Tower is the local tool it always was: localhost or a
+  trusted reverse proxy only. There are no accounts, roles or SSO, and the
+  audit chain detects tampering rather than preventing it.
 * Single-process SQLite. Fine for a personal agent and small teams; use a
   server database before multi-writer scale.
 * Scenario probabilities are heuristic weights, not calibrated forecasts.

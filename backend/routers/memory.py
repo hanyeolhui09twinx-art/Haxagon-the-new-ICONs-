@@ -21,6 +21,7 @@ from ..schemas.memory import (
     MemorySearchResponse,
     MemoryStatsResponse,
 )
+from ..security.auth import require_api_auth
 from ..services import memory_index
 
 router = APIRouter(prefix="/api/memory", tags=["memory"])
@@ -66,7 +67,11 @@ def search(
     )
 
 
-@router.get("/events", response_model=list[MemoryEventOut])
+@router.get(
+    "/events",
+    response_model=list[MemoryEventOut],
+    dependencies=[Depends(require_api_auth)],
+)
 def events(
     task_id: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),

@@ -1,4 +1,7 @@
 # Development / verification tooling.
 -r requirements.txt
 pytest>=8.0,<10.0
+# httpx is a runtime dependency (LLM hook) and also what TestClient uses.
 httpx>=0.27,<1.0
+# Security scan, pinned so CI and a laptop agree on the ruleset.
+bandit>=1.7,<2

@@ -254,6 +254,43 @@
         </p>
       </section>
 
+      <section class="panel" id="access-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">접근 보안</h2>
+            <p class="panel-sub">이 서버가 <code>HAXAGON_AUTH_TOKEN</code> 을 설정했다면, 작업을 만들고 승인하는 모든 API 호출에 토큰이 필요합니다. 토큰은 입력한 이 브라우저에만 남고, 다른 곳으로 전송되지 않습니다.</p>
+          </div>
+          <span class="badge" id="auth-badge">확인 중…</span>
+        </div>
+        <div class="sov-list">
+          <div class="sov-row">
+            <div>
+              <strong>API 접근 토큰</strong>
+              <p class="muted small" id="auth-note">토큰 설정 여부를 확인하고 있어요.</p>
+            </div>
+            <span class="badge" id="auth-state">–</span>
+          </div>
+        </div>
+        <div class="token-panel">
+          <label class="field">
+            <span>토큰 <small>(서버에 설정한 값)</small></span>
+            <input id="auth-token-input" type="password" autocomplete="off" spellcheck="false" placeholder="비어 있으면 토큰 없이 동작합니다" />
+          </label>
+          <label class="check token-remember">
+            <input type="checkbox" id="auth-token-remember" />
+            <span>이 기기에 기억 (끄면 탭을 닫을 때 사라집니다)</span>
+          </label>
+          <div class="token-actions">
+            <button class="btn" id="auth-token-clear" type="button">토큰 지우기</button>
+            <button class="btn btn-primary" id="auth-token-save" type="button">토큰 저장</button>
+          </div>
+        </div>
+        <p class="panel-foot">
+          <span class="meta">Bearer 인증 · hmac.compare_digest 검증</span>
+          <span class="muted small">요청 한도는 서버의 <code>HAXAGON_RATE_LIMIT_PER_MIN</code> 로 정해집니다.</span>
+        </p>
+      </section>
+
       <section class="panel">
         <div class="panel-head">
           <div>
@@ -444,6 +481,7 @@
 
   <div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="false"></div>
 
+  <script src="/static/session-token.js" defer></script>
   <script src="/static/app.js" defer></script>
 </body>
 </html>

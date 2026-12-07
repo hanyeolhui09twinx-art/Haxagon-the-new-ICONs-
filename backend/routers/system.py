@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..database import get_db
 from ..schemas.sovereignty import SovereigntyState, SovereigntyUpdate
 from ..schemas.task import HealthResponse, StatsResponse
+from ..security.auth import require_api_auth
+from ..security.custos_gate import record_human_decision
 from ..services import sovereignty_service, task_service
 from ..services.asi_registry import ASI_MODULES, ORCHESTRATOR
 
@@ -23,6 +25,7 @@ def health() -> HealthResponse:
         engine="hybrid" if settings.llm_enabled else "local",
         database="sqlite" if settings.sqlalchemy_url.startswith("sqlite") else "external",
         offline=not settings.llm_enabled,
+        auth_required=settings.auth_required,
     )
 
 
@@ -64,6 +67,20 @@ def meta(db: Session = Depends(get_db)) -> dict:
         "engine": "hybrid" if settings.llm_enabled else "local",
         "thesis": "Personal AI Agent + Composition of Specialized ASIs = AGI",
         "sovereignty": preferences,
+        "auth": {
+            "required": settings.auth_required,
+            "configured": bool(settings.auth_token),
+        },
+        # Preset, model and readiness only — never the token itself.
+        "llm": {
+            "provider": settings.llm_provider,
+            "preset": settings.llm_preset,
+            "model": settings.llm_model,
+            "base_url": settings.llm_base_url,
+            "ready": settings.llm_enabled,
+            "status": settings.llm_ready_reason,
+            "max_tokens": settings.llm_max_tokens,
+        },
         "stages": [
             "evidence",
             "plan",
@@ -84,7 +101,11 @@ def sovereignty(db: Session = Depends(get_db)) -> SovereigntyState:
     return SovereigntyState(**sovereignty_service.get_preferences(db))
 
 
-@router.put("/sovereignty", response_model=SovereigntyState)
+@router.put(
+    "/sovereignty",
+    response_model=SovereigntyState,
+    dependencies=[Depends(require_api_auth)],
+)
 def update_sovereignty(
     payload: SovereigntyUpdate,
     db: Session = Depends(get_db),
@@ -99,4 +120,13 @@ def update_sovereignty(
         )
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    record_human_decision(
+        db,
+        actor="operator",
+        action="update_sovereignty",
+        resource="settings:sovereignty",
+        decision="UPDATED",
+        reason="자율성·기여 설정 변경",
+        parameters=payload.model_dump(exclude_none=True),
+    )
     return SovereigntyState(**state)
