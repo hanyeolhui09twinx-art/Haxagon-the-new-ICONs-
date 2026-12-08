@@ -41,6 +41,7 @@ from ..schemas.content import (
     ApprovalRefOut,
     ContentArtifactResponse,
     ContentGenerateRequest,
+    ContentSource,
     FunnelEventRequest,
     PolicyCheckResult,
 )
@@ -175,6 +176,33 @@ def template_block() -> dict[str, Any]:
             else "판매 페이지 URL(HAXAGON_TEMPLATE_CTA_URL)이 설정되지 않아 CTA 링크는 숨김 상태입니다."
         ),
     }
+
+
+#: The one example the public ``/template`` preview renders. It is a constant,
+#: never request input: an anonymous caller cannot make this endpoint draft
+#: arbitrary copy, and the same bytes come back to every visitor.
+#: The only source is the repository itself — a URL a visitor can open and
+#: check — because a preview that cited something unverifiable would undercut
+#: the whole point of the policy check it is demonstrating.
+PREVIEW_REQUEST = ContentGenerateRequest(
+    topic="AI로 콘텐츠 만들어 첫 판매까지",
+    audience="퇴근 후 1인 사업을 준비하는 사람",
+    platform="instagram",
+    goal="템플릿 판매 퍼널",
+    tone="정보형",
+    key_points=[
+        "주제와 출처를 먼저 정하고, 그 사실만으로 초안을 만든다",
+        "정책 검사에서 실패한 초안은 발행 단계로 넘어가지 않는다",
+        "최종 문구는 사람이 확인하고 직접 업로드한다",
+    ],
+    sources=[
+        ContentSource(
+            title="HAXAGON — 콘텐츠 워크플로 소스",
+            url="https://github.com/hanyeolhui09twinx-art/Haxagon-the-new-ICONs-",
+            publisher="GitHub",
+        )
+    ],
+)
 
 
 def _hashtags(topic: str, platform: str) -> list[str]:
@@ -460,6 +488,33 @@ def generate_content(db: Session, payload: ContentGenerateRequest) -> ContentArt
     db.commit()
     db.refresh(row)
     return row
+
+
+def preview_artifact(payload: ContentGenerateRequest) -> dict[str, Any]:
+    """Assemble and check one artifact in memory — no row, no gate, no LLM.
+
+    The public ``/template`` preview shows what the engine produces *now*, so
+    it runs the real generator and the real checker rather than a stored
+    sample that could drift from the code. It deliberately writes nothing:
+
+    * no ``content_artifacts`` row (the response says ``stored: false``),
+    * no Custos gate record (nothing is being authorized),
+    * no funnel event (a preview is not a measured stage).
+
+    The LLM rewrite is skipped on purpose. A preview must answer on a server
+    with no provider configured, must cost nothing, and must be reproducible
+    byte for byte, which a model call is not.
+    """
+    hook = _local_hook(payload)
+    retention = _local_retention(payload)
+    body = _local_body(payload)
+    artifact = assemble_artifact(payload, hook=hook, retention=retention, body=body)
+    verdict = check_policy(artifact)
+    return {
+        "artifact": artifact,
+        "verdict": verdict,
+        "digest": content_digest(artifact),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1052,6 +1107,7 @@ __all__ = [
     "ContentPolicyBlocked",
     "ContentPublishBlocked",
     "POLICY_VERSION",
+    "PREVIEW_REQUEST",
     "approval_ref",
     "assemble_artifact",
     "authorize_generation",
@@ -1063,6 +1119,7 @@ __all__ = [
     "get_artifact",
     "list_artifacts",
     "publish_content",
+    "preview_artifact",
     "publish_parameters",
     "record_funnel_event",
     "template_block",

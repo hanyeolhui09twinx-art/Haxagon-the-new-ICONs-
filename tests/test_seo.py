@@ -78,7 +78,8 @@ def test_sitemap_is_valid_xml_with_the_landing_page(client):
     assert root.tag == f"{SITEMAP_NS}urlset"
 
     locations = [loc.text for loc in root.iter(f"{SITEMAP_NS}loc")]
-    assert locations == ["http://testserver/"]
+    # The Control Tower UI, and the one page that describes the paid offer.
+    assert locations == ["http://testserver/", "http://testserver/template"]
     # Interactive API docs are not a landing page and must stay out.
     assert "/docs" not in response.text
 
@@ -87,7 +88,10 @@ def test_sitemap_uses_public_base_url(client, monkeypatch):
     monkeypatch.setattr(settings, "public_base_url", "https://haxagon.example.com")
     root = ET.fromstring(client.get("/sitemap.xml").text)
     locations = [loc.text for loc in root.iter(f"{SITEMAP_NS}loc")]
-    assert locations == ["https://haxagon.example.com/"]
+    assert locations == [
+        "https://haxagon.example.com/",
+        "https://haxagon.example.com/template",
+    ]
 
 
 def test_landing_page_has_seo_and_opengraph_metadata(client):
