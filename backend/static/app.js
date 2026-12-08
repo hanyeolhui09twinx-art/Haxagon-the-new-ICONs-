@@ -564,6 +564,94 @@
       .join("");
   }
 
+  // ------------------------------------------------------------- clarify
+  // The server refuses to start on a request it cannot act on, and answers
+  // with questions. They are shown here, and a chosen option is folded into
+  // the description so the next submit carries the answer.
+  const CLARIFY_LABEL = {
+    brief: "결과물",
+    destination: "대상",
+    budget: "예산",
+    deletion_scope: "범위",
+    scope: "기준",
+  };
+  const clarify = { base: "", answers: {} };
+
+  function resetClarify() {
+    clarify.base = "";
+    clarify.answers = {};
+    const box = $("#clarify-box");
+    const list = $("#clarify-list");
+    if (box) box.hidden = true;
+    if (list) list.textContent = "";
+  }
+
+  function applyClarifyAnswers() {
+    const field = $("#field-description");
+    if (!field) return;
+    const answers = Object.keys(clarify.answers).map(
+      (id) => (CLARIFY_LABEL[id] || id) + ": " + clarify.answers[id]
+    );
+    const parts = [clarify.base];
+    if (answers.length) parts.push("확인한 내용 — " + answers.join(" / "));
+    field.value = parts.filter(Boolean).join("\n");
+  }
+
+  function renderClarify(questions) {
+    const box = $("#clarify-box");
+    const list = $("#clarify-list");
+    if (!box || !list) return;
+    list.textContent = "";
+    (questions || []).forEach((question) => {
+      const item = document.createElement("li");
+      item.className = "clarify-item";
+      const text = document.createElement("p");
+      text.className = "clarify-question";
+      text.textContent = question.question;
+      const why = document.createElement("p");
+      why.className = "clarify-why";
+      why.textContent = question.why;
+      item.appendChild(text);
+      item.appendChild(why);
+      const options = question.options || [];
+      if (options.length) {
+        const row = document.createElement("div");
+        row.className = "clarify-options";
+        options.forEach((option) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "example clarify-option";
+          button.textContent = option;
+          button.setAttribute("aria-pressed", "false");
+          button.addEventListener("click", () => {
+            clarify.answers[question.id] = option;
+            row.querySelectorAll("button").forEach((node) => {
+              node.setAttribute("aria-pressed", String(node === button));
+            });
+            applyClarifyAnswers();
+          });
+          row.appendChild(button);
+        });
+        item.appendChild(row);
+      }
+      list.appendChild(item);
+    });
+    box.hidden = !(questions || []).length;
+  }
+
+  function openForClarification(title, description, questions) {
+    const dialog = $("#task-dialog");
+    const titleField = $("#field-title");
+    const descField = $("#field-description");
+    if (titleField && !titleField.value.trim()) titleField.value = title || "";
+    clarify.base = description || "";
+    clarify.answers = {};
+    if (descField) descField.value = clarify.base;
+    renderClarify(questions);
+    if (dialog && !dialog.open) dialog.showModal();
+    setTimeout(() => $("#field-description")?.focus(), 40);
+  }
+
   async function quickCreate() {
     const input = $("#quick-task-input");
     const button = $("#quick-submit");
@@ -587,7 +675,15 @@
           auto_run: true,
         }),
       });
+      if (result.status === "needs_clarification") {
+        const questions = (result.clarification || {}).questions || [];
+        input.value = "";
+        openForClarification(title.slice(0, 240), title, questions);
+        toast(result.message || "몇 가지만 확인하면 시작할 수 있어요.", "ok");
+        return;
+      }
       input.value = "";
+      resetClarify();
       toast(result.message || "준비를 시작했어요.", result.ok ? "ok" : "error");
       await refresh();
       if (result.task) openTask(result.task.id);
@@ -1370,6 +1466,7 @@
     );
 
     $("#new-task-btn").addEventListener("click", () => {
+      resetClarify();
       $("#task-dialog").showModal();
       setTimeout(() => $("#field-title").focus(), 30);
     });
@@ -1425,7 +1522,16 @@
       submitBtn.textContent = payload.auto_run ? "에이전트 실행 중…" : "접수 중…";
       try {
         const result = await api("/api/tasks", { method: "POST", body: JSON.stringify(payload) });
+        if (result.status === "needs_clarification") {
+          // Keep what was typed, ask, and let the next submit carry the answers.
+          const questions = (result.clarification || {}).questions || [];
+          clarify.base = payload.description;
+          renderClarify(questions);
+          toast(result.message || "몇 가지만 확인하면 시작할 수 있어요.", "ok");
+          return;
+        }
         $("#task-dialog").close();
+        resetClarify();
         form.reset();
         $("#field-auto-run").checked = true;
         toast(result.message || "접수되었습니다.", result.ok ? "ok" : "error");
