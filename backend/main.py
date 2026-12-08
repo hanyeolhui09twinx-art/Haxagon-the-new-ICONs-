@@ -22,6 +22,7 @@ from .config import settings
 from .database import init_db
 from .routers import (
     audit_router,
+    commands_router,
     content_router,
     learning_router,
     memory_router,
@@ -133,6 +134,7 @@ def create_app() -> FastAPI:
     app.include_router(learning_router)
     app.include_router(memory_router)
     app.include_router(content_router)
+    app.include_router(commands_router)
     app.include_router(audit_router)
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

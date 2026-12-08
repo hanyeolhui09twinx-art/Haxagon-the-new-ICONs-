@@ -170,11 +170,23 @@ def test_decision_before_approval_gate_is_rejected(client):
 def test_different_archetypes_produce_different_artifacts(client):
     auth = client.post(
         "/api/tasks",
-        json={"title": "JWT 로그인 기능 추가", "domain": "backend", "auto_run": True},
+        json={
+            "title": "JWT 로그인 기능 추가",
+            "description": "FastAPI 서비스에 이메일/비밀번호 로그인과 JWT 발급을 추가한다.",
+            "success_criteria": ["로그인 성공 시 액세스 토큰 발급"],
+            "domain": "backend",
+            "auto_run": True,
+        },
     ).json()["task"]
     automation = client.post(
         "/api/tasks",
-        json={"title": "배치 파이프라인 자동화", "domain": "automation", "auto_run": True},
+        json={
+            "title": "배치 파이프라인 자동화",
+            "description": "매일 새벽 배치 작업을 스케줄러로 자동 실행하고 실패를 알린다.",
+            "success_criteria": ["실패 시 알림이 온다"],
+            "domain": "automation",
+            "auto_run": True,
+        },
     ).json()["task"]
 
     auth_paths = {artifact["path"] for artifact in auth["proposals"][0]["artifacts"]}
@@ -189,6 +201,8 @@ def test_security_task_flags_simulation_in_evidence(client):
         "/api/tasks",
         json={
             "title": "취약점 스캔과 자동 패치 파이프라인",
+            "description": "취약점을 스캔하고 패치 제안까지 만드는 파이프라인을 설계한다.",
+            "success_criteria": ["패치 제안이 산출물로 나온다"],
             "domain": "security",
             "task_type": "audit",
             "auto_run": True,
