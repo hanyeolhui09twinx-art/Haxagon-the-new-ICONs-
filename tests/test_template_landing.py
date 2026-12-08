@@ -117,7 +117,7 @@ def test_preview_passes_every_check_in_the_policy_table(client) -> None:
         content_service.preview_artifact(content_service.PREVIEW_REQUEST)["artifact"]
     )["checks"]]
     assert [item["id"] for item in policy["checks"]] == expected_ids
-    assert len(policy["checks"]) == 14
+    assert len(policy["checks"]) == 15
     assert all(item["passed"] for item in policy["checks"])
 
 
@@ -128,8 +128,9 @@ def test_preview_cites_a_source_a_visitor_can_open(client) -> None:
     source = preview["sources"][0]
     assert source["url"].startswith("https://github.com/hanyeolhui09twinx-art/")
     assert preview["sources_verified"] is True
-    # And it says what "verified" means here: URL shape, not the page's content.
-    assert "URL 형식만 확인" in preview["sources_note"]
+    # And it says exactly what "verified" means here: the sentence is compared
+    # with the excerpt the author supplied, not with the live page.
+    assert "발췌" in preview["sources_note"] and "원문 페이지" in preview["sources_note"]
 
 
 def test_preview_writes_nothing(db, client) -> None:
@@ -168,7 +169,7 @@ def test_no_request_input_reaches_the_generator(client) -> None:
 
 
 def test_the_count_written_on_the_page_matches_the_checker(client) -> None:
-    """The page says "정책 검사 14항목" — so the checker really has to have 14.
+    """The page says "정책 검사 15항목" — so the checker really has to have 15.
 
     A hardcoded count in sales copy is exactly the kind of number that goes
     stale the moment a check is added, so it is asserted here rather than left

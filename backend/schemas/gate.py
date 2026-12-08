@@ -104,3 +104,32 @@ class AuditLogResponse(BaseModel):
 class ApprovalListResponse(BaseModel):
     ok: bool
     pending: list[ApprovalOut]
+
+
+class GrantOut(BaseModel):
+    """One execution grant, as a reviewer sees it.
+
+    No token and no excerpt: the grant's authority is the row, and the excerpt
+    stays out of every response and every log. What is shown is the binding —
+    the action, the target, the digests and the state — so "was this spent, and
+    for what" is answerable.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    created_at: datetime
+    expires_at: datetime
+    action: str
+    resource: str
+    status: str
+    request_digest: str
+    evidence_digest: str
+    audit_seq: int | None = None
+    consumed_at: datetime | None = None
+    consumer: str | None = None
+
+
+class GrantListResponse(BaseModel):
+    ok: bool = True
+    grants: list[GrantOut]

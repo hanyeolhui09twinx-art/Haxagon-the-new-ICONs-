@@ -9,6 +9,10 @@ The rules this module keeps, in the same spirit as the rest of HAXAGON:
 * **The checker is the gate.** ``policy_passed`` is true only when *every*
   check passed. There is no score threshold that lets a PII leak or a missing
   0.5 s hook through.
+* **A citation is compared, not counted.** ``[출처 N]`` is accepted only when the
+  sentence it marks is supported by that source's ``excerpt`` — numbers present
+  after normalisation, enough vocabulary shared, quotations verbatim. A source
+  without an excerpt cannot back a citation, and the verdict says so.
 * **Publishing authorizes the artifact, not a description of it.** The gate
   receives ``content_id`` + ``content_digest`` + a title + channel names (well
   under the 16 KiB parameter cap). The body is read from the row, re-digested,
@@ -52,14 +56,26 @@ from ..security.custos_gate import (
     CustosApprovalNotFound,
     CustosBlocked,
     CustosDecision,
+    CustosEvidence,
+    CustosEvidenceRejected,
+    CustosEvidenceRequired,
     CustosGate,
+    CustosGateError,
+    CustosGrant,
+    CustosGrantConsumed,
+    CustosGrantExpired,
+    CustosGrantInvalid,
     canonical_json,
 )
 from ..security.redaction import scan as scan_pii
+from . import content_policy
+from .content_policy import STRUCTURE_RE
 from .llm_provider import llm_provider
 
 #: Bumped when a check changes meaning, so an old verdict is visibly old.
-POLICY_VERSION = "content-policy/1"
+#: v2 adds ``citations_grounded``: a ``[출처 N]`` marker now has to be supported by
+#: the excerpt it names, not merely point inside the list.
+POLICY_VERSION = "content-policy/2"
 ARTIFACT_SCHEMA = "haxagon.content.artifact.v1"
 PACKAGE_SCHEMA = "haxagon.publish.package.v1"
 
@@ -106,7 +122,7 @@ NUMERIC_CLAIM_RE = re.compile(
 CITATION_RE = re.compile(r"\[(?:출처|S)\s*(\d{1,2})\]")
 #: The artifact's own timing language ("0.5초", "3초 지점", "1)" list numbers) is
 #: structure, not a claim, so it is removed before the numeric scan.
-STRUCTURE_RE = re.compile(r"(?:0\.5초|3초|^\s*\d{1,2}\)|\b\d{1,2}\)\s)", re.MULTILINE)
+
 SENTENCE_RE = re.compile(r"(?<=[.!?。！])\s+|\n+")
 
 AI_DISCLOSURE_TEMPLATE = (
@@ -191,15 +207,24 @@ PREVIEW_REQUEST = ContentGenerateRequest(
     goal="템플릿 판매 퍼널",
     tone="정보형",
     key_points=[
-        "주제와 출처를 먼저 정하고, 그 사실만으로 초안을 만든다",
-        "정책 검사에서 실패한 초안은 발행 단계로 넘어가지 않는다",
-        "최종 문구는 사람이 확인하고 직접 업로드한다",
+        "승인 전에는 어떤 부작용 있는 동작도 실행되지 않습니다 [출처 1]",
+        "같은 과업은 같은 결과를 냅니다. 외부 API 없이 도는 오프라인 엔진입니다 [출처 1]",
+        "시나리오는 반드시 실재하는 근거 ID를 인용합니다 [출처 1]",
     ],
     sources=[
         ContentSource(
-            title="HAXAGON — 콘텐츠 워크플로 소스",
+            title="HAXAGON — 저장소 README",
             url="https://github.com/hanyeolhui09twinx-art/Haxagon-the-new-ICONs-",
             publisher="GitHub",
+            # Verbatim from the repository's README. The preview is the page's own
+            # demonstration that a citation is compared against a quotation — a
+            # URL alone would show nothing.
+            excerpt=(
+                "승인 게이트: 승인/거절/수정 요청이 모두 기록됩니다. "
+                "승인 전에는 어떤 부작용 있는 동작도 실행되지 않습니다."
+                "오프라인 엔진: 외부 API 없이 동작하는 결정론적 분석 엔진. 같은 과업은 같은 결과를 냅니다."
+                "엄격한 근거 사슬: 시나리오는 반드시 실재하는 근거 ID를 인용하고, 추천은 반드시 시나리오를 인용합니다."
+            ),
         )
     ],
 )
@@ -237,7 +262,16 @@ def _texts(artifact: dict[str, Any]) -> list[str]:
     cta = artifact.get("cta") or {}
     values.append(str(cta.get("text", "")))
     for source in artifact.get("sources") or []:
-        values.extend([str(source.get("title", "")), str(source.get("url", "")), str(source.get("publisher", ""))])
+        values.extend(
+            [
+                str(source.get("title", "")),
+                str(source.get("url", "")),
+                str(source.get("publisher", "")),
+                # The excerpt travels into the publish package, so it is published
+                # copy as far as this scan is concerned.
+                str(source.get("excerpt", "")),
+            ]
+        )
     for channel in artifact.get("channels") or []:
         values.extend(
             [
@@ -263,11 +297,14 @@ def _local_hook(payload: ContentGenerateRequest) -> str:
 
 
 def _local_retention(payload: ContentGenerateRequest) -> str:
+    """The 3-second beat: the method line, then the exact line on screen.
+
+    The second line is the key point itself, on its own line, because that is
+    what the view shows at 3 seconds — and because a checker that has to guess
+    which half of a sentence is the fact is a checker that can be talked past.
+    """
     lead = payload.key_points[0] if payload.key_points else "출처의 원문을 화면에 함께 띄웁니다."
-    return (
-        "3초 지점에서 주장보다 근거를 먼저 보여 줍니다. "
-        f"첫 화면 문구는 '{_clip(lead, 70)}'이고, 출처 표기를 옆에 붙입니다."
-    )
+    return "3초 지점에서 주장보다 근거를 먼저 보여 줍니다.\n" + _clip(lead, 70)
 
 
 def _local_body(payload: ContentGenerateRequest) -> str:
@@ -367,7 +404,10 @@ def assemble_artifact(
             str(source.get("title", "")).strip() and str(source.get("url", "")).startswith(("http://", "https://"))
             for source in sources
         ),
-        "sources_note": "출처는 사용자가 제공한 목록입니다. HAXAGON은 URL 형식만 확인했고 본문 내용을 대조하지는 않았습니다.",
+        "sources_note": (
+            "출처 발췌와 본문을 값·어휘 수준으로 대조했습니다. 발췌는 작성자가 붙인 인용문이며, "
+            "HAXAGON은 그 발췌와 본문의 일치만 확인합니다 — 발췌가 원문 페이지와 같은지는 확인하지 않습니다."
+        ),
         "ai_disclosure": disclosure,
         "cta": {"text": cta_text, "template": template},
         "channels": channels,
@@ -552,6 +592,30 @@ def _citation_problems(text: str, source_count: int) -> list[str]:
     return problems
 
 
+def _claim_texts(artifact: dict[str, Any]) -> str:
+    """The fields a factual claim can live in. CTA and disclosure are excluded."""
+    return "\n".join(
+        part
+        for part in (
+            str(artifact.get("hook_0_5s", "")).strip(),
+            str(artifact.get("retention_3s", "")).strip(),
+            str(artifact.get("body", "")).strip(),
+        )
+        if part
+    )
+
+
+def citation_report(artifact: dict[str, Any]) -> dict[str, Any]:
+    """Where each ``[출처 N]`` stands after comparison with its excerpt.
+
+    Public so the preview endpoint and the UI can show the same findings the
+    checker used; a verdict that cannot be inspected is just a badge.
+    """
+    return content_policy.verify_citations(
+        _claim_texts(artifact), artifact.get("sources") or []
+    ).as_dict()
+
+
 def _channel_violations(channels: list[dict[str, Any]]) -> list[str]:
     problems: list[str] = []
     for channel in channels or []:
@@ -598,6 +662,7 @@ def check_policy(artifact: dict[str, Any]) -> dict[str, Any]:
     unsourced = _unsourced_claims(claim_texts)
     bad_citations = _citation_problems(claim_texts, source_count)
     citation_count = len(CITATION_RE.findall(claim_texts))
+    citations = content_policy.verify_citations(claim_texts, sources)
 
     pii_hits: dict[str, int] = {}
     for value in _texts(artifact):
@@ -649,7 +714,7 @@ def check_policy(artifact: dict[str, Any]) -> dict[str, Any]:
             "sources_valid",
             "출처 형식 유효 (제목·http URL)",
             sources_ok,
-            f"출처 {source_count}건 · URL 형식 확인(본문 내용 대조는 하지 않음)"
+            f"출처 {source_count}건 · 제목·URL 형식 확인 · 인용은 발췌와 대조"
             if sources_ok
             else "형식이 잘못된 출처: " + ", ".join(source_details[:3]),
             weight=1.5,
@@ -664,6 +729,13 @@ def check_policy(artifact: dict[str, Any]) -> dict[str, Any]:
                 else "목록에 없는 출처를 가리킴: " + ", ".join(bad_citations[:3])
             ),
             weight=1.5,
+        ),
+        _check(
+            "citations_grounded",
+            "인용이 그 출처의 발췌로 뒷받침됨",
+            citations.passed,
+            citations.detail,
+            weight=2.5,
         ),
         _check(
             "no_unsourced_numbers",
@@ -871,11 +943,45 @@ def _approved_approval(db: Session, digest: str) -> CustosApproval | None:
     ).scalar_one_or_none()
 
 
+def publish_evidence(artifact: dict[str, Any]) -> tuple[CustosEvidence, ...]:
+    """The evidence a publish execution must present: the cited source excerpts.
+
+    Only grounded excerpts become evidence. Each item also carries the sentence
+    that cited it, so the gate re-runs the claim/excerpt comparison at execution
+    time instead of trusting the policy verdict from when the draft was made.
+    """
+    sources = artifact.get("sources") or []
+    report = content_policy.verify_citations(_claim_texts(artifact), sources)
+    claim_by_index: dict[int, str] = {}
+    for finding in report.findings:
+        if finding.passed:
+            claim_by_index.setdefault(
+                finding.source_index,
+                content_policy.CITATION_RE.sub(" ", finding.sentence).strip()[:500],
+            )
+    evidence: list[CustosEvidence] = []
+    for index, source in enumerate(sources, start=1):
+        excerpt = str(source.get("excerpt", "")).strip()
+        if not excerpt:
+            continue
+        evidence.append(
+            CustosEvidence(
+                source=str(source.get("url", "")).strip(),
+                excerpt=excerpt,
+                claim=claim_by_index.get(index, ""),
+                observed_at=str(source.get("observed_at", "")).strip(),
+                primary=index == 1,
+            )
+        )
+    return tuple(evidence)
+
+
 def build_publish_package(
     row: ContentArtifact,
     digest: str,
     *,
     approval: CustosApproval,
+    grant: CustosGrant | None = None,
 ) -> dict[str, Any]:
     """The reviewed file. Nothing is uploaded; the note says so in the package."""
     artifact = row.artifact or {}
@@ -908,6 +1014,22 @@ def build_publish_package(
             "text": (artifact.get("cta") or {}).get("text", ""),
             "template": template,
         },
+        "grant": (
+            {
+                "id": grant.id,
+                "action": grant.action,
+                "resource": grant.resource,
+                "request_digest": grant.request_digest,
+                "evidence_digest": grant.evidence_digest,
+                "issued_at": grant.created_at.isoformat(timespec="seconds"),
+                "expires_at": grant.expires_at.isoformat(timespec="seconds"),
+                "consumed_at": grant.consumed_at.isoformat(timespec="seconds") if grant.consumed_at else None,
+                "status": grant.status,
+                "single_use": True,
+            }
+            if grant is not None
+            else None
+        ),
         "note": (
             "이 패키지는 발행 준비물입니다. 실제 SNS 업로드는 검토한 사람이 직접 합니다. "
             "HAXAGON의 게이트는 도구 자격 증명을 갖지 않으므로 대신 업로드하지 않습니다."
@@ -957,20 +1079,29 @@ def publish_content(db: Session, artifact_id: str, actor: str = "personal-agent"
         }
 
     parameters = publish_parameters(row, digest)
+    evidence = publish_evidence(row.artifact)
     request = CustosActionRequest(
         agent_id="personal-agent",
         action="publish_content",
         resource=f"content:{row.id}",
         parameters=parameters,
+        evidence=evidence,
     )
 
     approved = _approved_approval(db, request.digest)
     try:
         if approved is not None:
+            # `evidence` is not optional here: publishing is a side effect, and
+            # the gate refuses to execute one on a decision without evidence.
             outcome = CustosGate(db).execute_approved(request, approved.id, actor=actor)
         else:
             outcome = CustosGate(db).submit(request, actor=actor)
-    except (CustosBlocked, CustosApprovalConflict, CustosApprovalNotFound) as exc:
+    except (CustosEvidenceRequired, CustosEvidenceRejected) as exc:
+        raise ContentPublishBlocked(
+            "발행 근거가 없습니다. 출처마다 발췌를 붙여야 발행 준비물을 만들 수 있습니다. "
+            f"({exc})"
+        ) from exc
+    except (CustosBlocked, CustosApprovalConflict, CustosApprovalNotFound, CustosGateError) as exc:
         raise ContentPublishBlocked(str(exc)) from exc
 
     if outcome.decision is CustosDecision.HUMAN_APPROVAL:
@@ -992,7 +1123,16 @@ def publish_content(db: Session, artifact_id: str, actor: str = "personal-agent"
     approval = outcome.approval or approved
     if approval is None:  # pragma: no cover - ALLOW without an approval is a policy bug
         raise ContentPublishBlocked("승인 기록을 찾지 못해 발행 준비물을 만들지 않았습니다.")
-    package = build_publish_package(row, digest, approval=approval)
+    if outcome.grant is None:  # pragma: no cover - an ALLOW always issues one
+        raise ContentPublishBlocked("실행 증표(grant)가 발급되지 않았습니다.")
+    # The grant is spent here, once, on this exact request and evidence set.
+    # Building the package IS the effect worth binding: a second call with the
+    # same token cannot produce a second package.
+    try:
+        grant = CustosGate(db).consume_grant(outcome.grant.token, request, actor=actor)
+    except (CustosGrantInvalid, CustosGrantExpired, CustosGrantConsumed) as exc:
+        raise ContentPublishBlocked(f"실행 증표를 사용할 수 없습니다: {exc}") from exc
+    package = build_publish_package(row, digest, approval=approval, grant=grant)
     row.status = "publish_ready"
     row.approval_id = approval.id
     row.approved_by = approval.reviewer
@@ -1113,12 +1253,14 @@ __all__ = [
     "authorize_generation",
     "build_publish_package",
     "check_policy",
+    "citation_report",
     "content_digest",
     "funnel_summary",
     "generate_content",
     "get_artifact",
     "list_artifacts",
     "publish_content",
+    "publish_evidence",
     "preview_artifact",
     "publish_parameters",
     "record_funnel_event",

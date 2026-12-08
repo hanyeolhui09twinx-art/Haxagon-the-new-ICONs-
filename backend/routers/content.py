@@ -276,4 +276,8 @@ def template_preview() -> dict:
             "checks": verdict["checks"],
             "checked_at": verdict["checked_at"],
         },
+        # Which citation was compared with which excerpt, and what the comparison
+        # said. The landing page shows it, so a visitor can see the rule working
+        # instead of being asked to trust a passed check.
+        "grounding": content_service.citation_report(artifact),
     }

@@ -13,6 +13,9 @@ Routes
     Approvals still waiting for a person, expired ones excluded.
 ``POST /api/agent/approvals/{id}/review``
     Approve or reject one. Recorded on the audit chain.
+``GET  /api/agent/grants``
+    The execution grants issued so far, with their state. No tokens: only a
+    hash of each is stored, so there is nothing here to replay.
 ``GET  /api/audit-logs``
     Newest-first entries plus a full chain verification.
 ``GET  /api/audit-logs/verify``
@@ -36,6 +39,8 @@ from ..schemas.gate import (
     AuditRef,
     ChainOut,
     ExecutionOut,
+    GrantListResponse,
+    GrantOut,
 )
 from ..security.auth import require_api_auth
 from ..security.custos_gate import (
@@ -47,6 +52,7 @@ from ..security.custos_gate import (
     CustosAuditLog,
     CustosDecision,
     CustosGate,
+    CustosGrantStore,
     CustosParameterError,
     record_rejected_request,
 )
@@ -140,6 +146,15 @@ def review_approval(
     except CustosApprovalConflict as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "이미 처리된 승인 요청입니다.") from exc
     return ApprovalOut.model_validate(approval)
+
+
+@router.get("/agent/grants", response_model=GrantListResponse)
+def list_grants(
+    limit: int = Query(default=20, ge=1, le=200),
+    db: Session = Depends(get_db),
+) -> GrantListResponse:
+    rows = CustosGrantStore(db).recent(limit=limit)
+    return GrantListResponse(ok=True, grants=[GrantOut.model_validate(row) for row in rows])
 
 
 @router.get("/audit-logs/verify", response_model=ChainOut)
