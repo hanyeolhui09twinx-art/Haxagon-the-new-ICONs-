@@ -5,84 +5,124 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light" />
 <title>HAXAGON 콘텐츠 템플릿 — 무료 미리보기와 구성 안내</title>
-<meta name="description" content="HAXAGON 콘텐츠 템플릿: 주제와 출처로 0.5초 훅·3초 리텐션·본문 초안을 만들고, 정책 검사 14항목을 모두 통과해야 사람 승인 단계로 넘어가는 워크플로 패키지. 이 페이지에서 이 서버의 실제 엔진이 방금 생성한 결과를 무료로 확인할 수 있습니다." />
-<meta name="keywords" content="HAXAGON, 콘텐츠 템플릿, 숏폼 워크플로, 정책 검사, 사람 승인, 퍼널" />
+<meta name="description" content="HAXAGON 콘텐츠 템플릿: 주제와 출처 발췌로 0.5초 훅·3초 리텐션·본문 초안을 만들고, 정책 검사 15항목과 인용 대조를 모두 통과해야 사람 승인 단계로 넘어가는 워크플로 패키지. 이 페이지에서 이 서버의 실제 엔진이 방금 생성한 결과를 무료로 확인할 수 있습니다." />
+<meta name="keywords" content="HAXAGON, 콘텐츠 템플릿, 숏폼 워크플로, 정책 검사, 인용 검증, 사람 승인, 퍼널" />
 <meta name="robots" content="index, follow" />
 <meta property="og:title" content="HAXAGON 콘텐츠 템플릿" />
-<meta property="og:description" content="0.5초 훅 → 3초 리텐션 → 정책 검사 14항목 → 사람 승인 → 발행 준비물. 이 서버의 실제 엔진이 생성한 결과를 무료로 확인하세요." />
+<meta property="og:description" content="0.5초 훅 → 3초 리텐션 → 정책 검사 15항목 → 인용 대조 → 사람 승인 → 발행 준비물. 이 서버의 실제 엔진이 생성한 결과를 무료로 확인하세요." />
 <meta property="og:type" content="product" />
 <meta property="og:site_name" content="HAXAGON" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <style>
   :root{
-    --bg:#ffffff;--surface-soft:#f8f9fa;--surface-2:#f1f3f4;--border:#e5e7eb;--border-strong:#dadce0;
-    --text:#1f2937;--text-strong:#111827;--muted:#5f6368;
-    --accent:#1a73e8;--accent-soft:#e8f0fe;--green:#188038;--green-soft:#e6f4ea;
-    --amber:#b06000;--amber-soft:#fef7e0;--red:#d93025;--red-soft:#fce8e6;
-    --radius:16px;--radius-sm:10px;
-    --shadow-1:0 1px 2px rgba(60,64,67,.12),0 1px 3px 1px rgba(60,64,67,.08);
-    --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
-    --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+    --bg:#f7f8fa;--surface:#fff;--surface-2:#f3f5f8;--border:#e3e7ec;--border-strong:#d3d9e0;
+    --text:#1b1f24;--muted:#58626d;--muted-2:#646d78;
+    --accent:#0f6cbd;--accent-hover:#115ea3;--accent-soft:#eaf2fb;--accent-border:#b7d3ee;
+    --green:#0e7a46;--green-soft:#e6f4ec;--amber:#7a5200;--amber-soft:#fdf3dd;--red:#c02b1d;--red-soft:#fdecea;
+    --r-sm:6px;--r-md:8px;--r-lg:12px;--tap:44px;
+    --shadow-1:0 1px 2px rgba(16,24,40,.06);--shadow-2:0 4px 12px rgba(16,24,40,.09);
+    --ease-out:cubic-bezier(.23,1,.32,1);
+    --font:"Segoe UI Variable Text","Segoe UI","Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,Roboto,"Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+    --mono:"Cascadia Mono","SFMono-Regular",ui-monospace,Menlo,Consolas,monospace;
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--surface-soft);color:var(--text);font-family:var(--font);line-height:1.6}
-  header{background:#fff;border-bottom:1px solid var(--border);padding:18px 24px}
-  .wrap{max-width:960px;margin:0 auto}
-  .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
-  .brand{font-size:15px;font-weight:600;color:var(--text-strong);letter-spacing:-.2px}
-  .top nav{display:flex;gap:14px;font-size:13px}
-  .top nav a{color:var(--muted);text-decoration:none}
-  .top nav a:hover{color:var(--accent)}
-  main{padding:24px}
-  .hero{background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-1);padding:32px}
-  h1{font-size:30px;line-height:1.3;margin:0 0 12px;color:var(--text-strong);letter-spacing:-.6px}
-  .lede{font-size:15px;color:var(--text);margin:0;max-width:44em}
-  .price-row{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;margin:20px 0 6px}
-  .price{font-size:22px;font-weight:700;color:var(--text-strong)}
-  .price-note{font-size:12px;color:var(--muted)}
-  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
-  button{font-family:inherit;font-size:14px;border-radius:999px;border:1px solid var(--border-strong);background:#fff;color:var(--text);padding:10px 18px;cursor:pointer}
-  button:hover{background:var(--surface-2)}
-  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-  button.primary:hover{background:#1765cc}
-  button:disabled{opacity:.55;cursor:not-allowed}
-  a.link-btn{display:inline-block;font-size:14px;border-radius:999px;background:var(--accent);color:#fff;padding:10px 18px;text-decoration:none}
-  a.ghost{display:inline-block;font-size:14px;border-radius:999px;border:1px solid var(--border-strong);color:var(--text);padding:10px 18px;text-decoration:none;background:#fff}
-  .state{display:inline-block;font-size:12px;border-radius:999px;padding:4px 12px;background:var(--amber-soft);color:var(--amber)}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  h1,h2,h3,p,ul,figure{margin:0}
+  a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+  header{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
+  .wrap{max-width:960px;margin:0 auto;padding:0 24px}
+  .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;min-height:56px}
+  .brand{font-size:14px;font-weight:650;color:var(--text);letter-spacing:-.01em}
+  .top nav{display:flex;gap:4px;flex-wrap:wrap}
+  .top nav a{display:inline-flex;align-items:center;min-height:var(--tap);padding:0 10px;color:var(--muted);text-decoration:none;border-radius:var(--r-sm);transition:color 120ms ease,background-color 120ms ease}
+  .top nav a:hover{color:var(--text);background:var(--surface-2)}
+  main{padding:32px 24px 0;max-width:960px;margin:0 auto}
+
+  /* 1. Value ------------------------------------------------------- */
+  .hero{padding:8px 0 4px}
+  .eyebrow{margin:0 0 10px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-2)}
+  h1{font-size:32px;line-height:1.24;letter-spacing:-.025em;color:var(--text);text-wrap:balance;max-width:20ch}
+  .lede{margin-top:12px;font-size:15px;color:var(--muted);max-width:60ch;text-wrap:pretty}
+  .lede strong{color:var(--text);font-weight:600}
+
+  /* 2. Price — one number, said once -------------------------------- */
+  .offer{margin-top:24px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-1);padding:22px 24px}
+  .price-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px}
+  .price{font-size:26px;font-weight:650;color:var(--text);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .price-note{font-size:13px;color:var(--muted)}
+  .state{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:999px;padding:4px 12px;background:var(--amber-soft);color:var(--amber)}
+  .state::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
   .state.live{background:var(--green-soft);color:var(--green)}
-  section.card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-1);padding:24px;margin-top:16px}
-  h2{font-size:18px;margin:0 0 6px;color:var(--text-strong)}
-  .sub{font-size:13px;color:var(--muted);margin:0 0 14px}
-  .notice{font-size:12.5px;color:#0b4a52;background:#e4f7f9;border-radius:var(--radius-sm);padding:11px 13px;margin:0 0 14px}
-  .block{background:var(--surface-soft);border-radius:var(--radius-sm);padding:14px;margin:10px 0}
-  .block h3{margin:0 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
-  .block p{margin:0;font-size:14px;white-space:pre-wrap;word-break:break-word}
-  .meta{font-size:12px;color:var(--muted);margin-top:8px}
+  .fees{margin-top:16px;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+  .fee-row{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:9px 0;font-size:13px;border-top:1px solid var(--border)}
+  .fee-row:first-child{border-top:0}
+  .fee-row .k{color:var(--muted)}
+  .fee-row .v{font-variant-numeric:tabular-nums;color:var(--text);font-weight:600}
+  .fee-row.total .k{color:var(--text);font-weight:600}
+  .fee-row.total .v{font-size:15px}
+  .fee-zero{color:var(--green)}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+  button{font-family:inherit;font-size:14px;border-radius:var(--r-sm);border:1px solid var(--border-strong);background:var(--surface);color:var(--text);height:var(--tap);padding:0 16px;cursor:pointer;font-weight:500;
+    transition:background-color 120ms ease,border-color 120ms ease,color 120ms ease,transform 120ms var(--ease-out)}
+  button:active{transform:scale(.985)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:active{background:var(--accent-hover)}
+  button:disabled{opacity:.55;cursor:not-allowed;transform:none}
+  a.link-btn{display:inline-flex;align-items:center;min-height:var(--tap);padding:0 18px;font-size:14px;font-weight:500;border-radius:var(--r-sm);background:var(--accent);color:#fff;text-decoration:none}
+  a.ghost{display:inline-flex;align-items:center;min-height:var(--tap);padding:0 16px;font-size:14px;border:1px solid var(--border-strong);border-radius:var(--r-sm);color:var(--text);text-decoration:none;background:var(--surface)}
+  .meta{font-size:12px;color:var(--muted-2);margin-top:10px}
   .mono{font-family:var(--mono);font-size:12px;word-break:break-all}
-  .checks{list-style:none;margin:0;padding:0}
+
+  /* 3. Cards ------------------------------------------------------- */
+  section.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-1);padding:22px 24px;margin-top:16px}
+  h2{font-size:17px;letter-spacing:-.01em;color:var(--text);margin-bottom:4px}
+  .sub{font-size:13px;color:var(--muted);margin-bottom:14px;max-width:62ch;text-wrap:pretty}
+  .notice{font-size:13px;color:var(--amber);background:var(--amber-soft);border-radius:var(--r-md);padding:11px 13px;margin-bottom:14px;max-width:64ch}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  @media (max-width:780px){.cards{grid-template-columns:1fr}}
+  .mini{border:1px solid var(--border);border-radius:var(--r-md);padding:14px}
+  .mini h3{font-size:14px;margin-bottom:6px}
+  .mini p{font-size:13px;color:var(--muted)}
+  ul.plain{margin:6px 0 0;padding-left:18px;font-size:14px}
+  ul.plain li{margin:6px 0;text-wrap:pretty}
+  ul.plain strong{color:var(--text)}
+
+  /* 4. Preview ----------------------------------------------------- */
+  .block{background:var(--surface-2);border-radius:var(--r-md);padding:12px 14px;margin:10px 0}
+  .block h3{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:4px}
+  .block p{font-size:14px;white-space:pre-wrap;word-break:break-word}
+  .checks{list-style:none;margin:6px 0 0;padding:0}
   .checks li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--border);font-size:13px}
   .checks li:first-child{border-top:0}
   .mark{flex:0 0 18px;text-align:center;font-weight:700}
   .mark.ok{color:var(--green)}
   .mark.no{color:var(--red)}
-  .check-label{font-weight:500;color:var(--text-strong)}
-  .check-detail{color:var(--muted);font-size:12px}
-  .pill{display:inline-block;border-radius:999px;padding:4px 11px;font-size:12px;background:var(--surface-2);color:var(--muted)}
+  .check-label{font-weight:500;color:var(--text)}
+  .check-detail{color:var(--muted);font-size:12px;text-wrap:pretty}
+  .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 11px;font-size:12px;background:var(--surface-2);color:var(--muted)}
   .pill.ok{background:var(--green-soft);color:var(--green)}
   .pill.no{background:var(--red-soft);color:var(--red)}
-  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
-  @media (max-width:780px){.cards{grid-template-columns:1fr}}
-  .mini{border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;background:#fff}
-  .mini h3{margin:0 0 6px;font-size:14px;color:var(--text-strong)}
-  .mini p{margin:0;font-size:13px;color:var(--muted)}
-  ul.plain{margin:8px 0 0;padding-left:18px;font-size:14px}
-  ul.plain li{margin:6px 0}
-  ul.plain strong{color:var(--text-strong)}
-  .error{color:var(--red);font-size:13px;margin:10px 0 0}
+  .error{color:var(--red);font-size:13px;margin-top:10px}
   .hidden{display:none !important}
-  footer{padding:8px 24px 40px;color:var(--muted);font-size:12px}
+  .ground-list{list-style:none;margin:8px 0 0;padding:0;font-size:13px}
+  .ground-list li{display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--border)}
+  .ground-list li:first-child{border-top:0}
+  .ground-list .cite{flex:0 0 64px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .ground-list .said{color:var(--text)}
+
+  footer{padding:28px 24px 48px;color:var(--muted-2);font-size:12px}
   footer .wrap{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
   footer a{color:var(--muted)}
+  @media (hover:hover) and (pointer:fine){
+    button:hover{background:var(--surface-2)}
+    button.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+    a.ghost:hover{background:var(--surface-2)}
+    a.link-btn:hover{background:var(--accent-hover)}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
+  }
 </style>
 </head>
 <body>
@@ -97,31 +137,76 @@
   </div>
 </header>
 
-<main class="wrap">
-  <!-- Hero: the offer in one screen. Price and offer state come from the API;
-       this file never carries a price that could go stale. -->
+<main>
+  <!-- 1. What it is, in one screen. -->
   <div class="hero">
+    <p class="eyebrow">디지털 파일 · 워크플로 패키지</p>
     <h1>콘텐츠를 만드는 규칙을, 파일 하나로.</h1>
     <p class="lede">
-      주제와 출처만 넣으면 <strong>0.5초 훅 · 3초 리텐션 · 본문 초안</strong>이 나오고,
-      <strong>정책 검사</strong>를 모두 통과해야 <strong>사람 승인</strong> 단계로 넘어갑니다.
-      그 승인 뒤에만 발행 준비물이 만들어집니다. 이 페이지는 그 워크플로를 그대로 쓰는 템플릿을 소개합니다.
+      주제와 <strong>출처 발췌</strong>만 넣으면 <strong>0.5초 훅 · 3초 리텐션 · 본문 초안</strong>이 나옵니다.
+      <strong>정책 검사 15항목</strong>과 <strong>인용 대조</strong>를 모두 통과해야 사람 승인 단계로 넘어가고,
+      그 승인 뒤에만 발행 준비물이 만들어집니다. 이 페이지는 그 워크플로를 그대로 쓰는 템플릿의 안내입니다.
     </p>
+  </div>
+
+  <!-- 2. The offer: one price, its contents, and every fee. -->
+  <section class="offer" aria-labelledby="offer-title">
+    <h2 id="offer-title" class="sub" style="font-size:13px">가격과 구성</h2>
     <div class="price-row">
       <span class="price" id="price">가격 확인 중…</span>
       <span class="price-note" id="price-note"></span>
       <span class="state" id="offer-state">판매 상태 확인 중…</span>
     </div>
+
+    <div class="fees" aria-label="가격 내역">
+      <div class="fee-row"><span class="k">상품 금액</span><span class="v" id="fee-supply">–</span></div>
+      <div class="fee-row"><span class="k">부가세 (VAT, 포함)</span><span class="v" id="fee-vat">–</span></div>
+      <div class="fee-row total"><span class="k">결제 총액</span><span class="v" id="fee-total">–</span></div>
+      <div class="fee-row"><span class="k">추가 결제 항목</span><span class="v fee-zero" id="fee-extra">0원</span></div>
+    </div>
+
     <div class="row">
+      <a class="link-btn hidden" id="buy-link" href="#" rel="noopener">구매 페이지 열기</a>
       <button class="primary" id="preview-run" type="button">무료 미리보기 보기</button>
-      <a class="ghost hidden" id="buy-link" href="#" rel="noopener">구매 페이지 열기</a>
       <a class="ghost" href="/content">스튜디오에서 직접 해 보기</a>
     </div>
     <p class="meta" id="offer-note">판매 정보를 확인하는 중…</p>
-  </div>
+  </section>
 
-  <!-- Free preview: generated by this server's engine on request. Nothing is
-       stored, and the response says so — the page repeats what it was told. -->
+  <!-- 3. What the buyer gets. -->
+  <section class="card" aria-labelledby="inside-title">
+    <h2 id="inside-title">무엇을 받나</h2>
+    <p class="notice" id="inside-notice">
+      지금은 출시 전입니다. 아래 구성은 이 엔진이 실제로 내보내는 형식에서 그대로 가져온 것이고,
+      판매 페이지가 열릴 때 같은 형식의 파일로 함께 제공됩니다.
+    </p>
+    <div class="cards">
+      <div class="mini">
+        <h3>① 워크플로 정의</h3>
+        <p>
+          5단계 퍼널(<span class="mono">stage_view → hook_view → retention_3s → cta_click → template_lead</span>)의
+          라벨과 순서, 산출물 스키마(<span class="mono">haxagon.content.artifact.v1</span>), 필드별 작성 규칙.
+        </p>
+      </div>
+      <div class="mini">
+        <h3>② 정책 검사 15항목</h3>
+        <p>
+          체크 id · 기준 · 가중치. 훅 길이, 출처 형식, 인용 대조, 수치 주장, AI 고지, CTA 가격 표기,
+          채널 한도, 개인정보·비밀값 14패턴, 과장 표현, 자리표시자.
+        </p>
+      </div>
+      <div class="mini">
+        <h3>③ 발행 준비 패키지</h3>
+        <p>
+          인스타 릴스 · 유튜브 쇼츠 · 틱톡별 캡션·제목·해시태그·AI 고지·CTA 슬롯
+          (<span class="mono">haxagon.publish.package.v1</span>). 업로드는 사람이 직접 합니다.
+        </p>
+      </div>
+    </div>
+    <p class="meta">결제 총액에 위 세 가지가 모두 포함됩니다. 별도 구독이나 사용량 과금은 없습니다.</p>
+  </section>
+
+  <!-- 4. The free preview, generated now. -->
   <section class="card" id="preview" aria-labelledby="preview-title">
     <h2 id="preview-title">무료 미리보기</h2>
     <p class="sub">
@@ -142,52 +227,22 @@
       <div class="block"><h3>AI 고지 · CTA · 해시태그</h3><p id="pv-footer"></p></div>
       <p class="meta mono" id="pv-digest"></p>
 
-      <h2 style="margin-top:20px">정책 검사</h2>
+      <h2 style="margin-top:22px">인용 대조</h2>
+      <p class="sub" id="pv-grounding-summary"></p>
+      <ul class="ground-list" id="pv-grounding-list"></ul>
+
+      <h2 style="margin-top:22px">정책 검사</h2>
       <p class="sub" id="pv-policy-summary"></p>
       <ul class="checks" id="pv-checks"></ul>
     </div>
   </section>
 
-  <!-- What the buyer gets. Labelled as a pre-launch description because the
-       files are not on sale yet; every item below is the format the engine
-       already emits, not a promise about something unbuilt. -->
-  <section class="card" aria-labelledby="inside-title">
-    <h2 id="inside-title">무엇을 받나</h2>
-    <p class="notice" id="inside-notice">
-      지금은 출시 전입니다. 아래 구성은 이 엔진이 실제로 내보내는 형식에서 그대로 가져온 것이고,
-      판매 페이지가 열릴 때 같은 형식의 파일로 함께 제공됩니다.
-    </p>
-    <div class="cards">
-      <div class="mini">
-        <h3>① 워크플로 정의</h3>
-        <p>
-          5단계 퍼널(<span class="mono">stage_view → hook_view → retention_3s → cta_click → template_lead</span>)의
-          라벨과 순서, 산출물 스키마(<span class="mono">haxagon.content.artifact.v1</span>), 필드별 작성 규칙.
-        </p>
-      </div>
-      <div class="mini">
-        <h3>② 정책 검사 14항목</h3>
-        <p>
-          체크 id · 기준 · 가중치. 훅 길이, 출처 형식, 인용 표기, 수치 주장, AI 고지, CTA 가격 표기,
-          채널 한도, 개인정보·비밀값 14패턴, 과장 표현, 자리표시자.
-        </p>
-      </div>
-      <div class="mini">
-        <h3>③ 발행 준비 패키지</h3>
-        <p>
-          인스타 릴스 · 유튜브 쇼츠 · 틱톡별 캡션·제목·해시태그·AI 고지·CTA 슬롯
-          (<span class="mono">haxagon.publish.package.v1</span>). 업로드는 사람이 직접 합니다.
-        </p>
-      </div>
-    </div>
-  </section>
-
-  <!-- Limits stated before the price, not in fine print. -->
+  <!-- 5. Limits, before the fine print would go. -->
   <section class="card" aria-labelledby="not-title">
     <h2 id="not-title">무엇이 아닌지</h2>
     <ul class="plain">
       <li><strong>SNS 자동 업로드가 아닙니다.</strong> HAXAGON은 발행 준비물만 만들고, 실제 업로드는 검토한 사람이 직접 합니다.</li>
-      <li><strong>팩트체크 도구가 아닙니다.</strong> 출처는 제목과 URL 형식만 확인하며, 본문 내용을 대조하지는 않습니다.</li>
+      <li><strong>팩트체크 도구가 아닙니다.</strong> 문장마다 붙은 <span class="mono">[출처 N]</span>은 그 출처의 <em>발췌</em>와 값·어휘 수준으로 대조합니다. 발췌가 원문 페이지와 같은지까지 확인하지는 않으므로, 원문 확인은 사람 몫으로 남습니다.</li>
       <li><strong>결제 기능이 없습니다.</strong> 이 페이지는 결제를 받지 않습니다. 결제·환불은 판매 채널의 규정을 따릅니다.</li>
       <li><strong>성과를 보장하지 않습니다.</strong> 조회수·수익·전환을 약속하지 않습니다. 같은 이유로 ‘보장’·‘무조건’ 같은 표현은 검사에서 막힙니다.</li>
     </ul>
@@ -214,19 +269,31 @@
 (function () {
   "use strict";
 
-  var priceEl = document.getElementById("price");
-  var priceNoteEl = document.getElementById("price-note");
-  var stateEl = document.getElementById("offer-state");
-  var offerNoteEl = document.getElementById("offer-note");
-  var buyLink = document.getElementById("buy-link");
-  var statusEl = document.getElementById("preview-status");
-  var errorEl = document.getElementById("preview-error");
-  var resultEl = document.getElementById("preview-result");
-  var runBtn = document.getElementById("preview-run");
-  var reloadBtn = document.getElementById("preview-reload");
+  function $(id) { return document.getElementById(id); }
+  function text(id, value) { var node = $(id); if (node) node.textContent = value; }
+  function won(value) { return Number(value).toLocaleString("ko-KR") + "원"; }
 
-  function text(id, value) {
-    document.getElementById(id).textContent = value;
+  var priceEl = $("price");
+  var priceNoteEl = $("price-note");
+  var stateEl = $("offer-state");
+  var offerNoteEl = $("offer-note");
+  var buyLink = $("buy-link");
+  var statusEl = $("preview-status");
+  var errorEl = $("preview-error");
+  var resultEl = $("preview-result");
+  var runBtn = $("preview-run");
+  var reloadBtn = $("preview-reload");
+
+  // A price breakdown is arithmetic on the one number the API sends, so the
+  // page can never show a VAT amount that disagrees with the total.
+  function renderFees(offer) {
+    var total = Number(offer.price_krw || 0);
+    if (!total) { return; }
+    var supply = Math.round(total / 1.1);
+    text("fee-supply", won(supply));
+    text("fee-vat", won(total - supply));
+    text("fee-total", won(total));
+    text("fee-extra", "0원");
   }
 
   function loadOffer() {
@@ -241,6 +308,7 @@
         // The label already carries "VAT 포함"; repeating it here would read as
         // two different statements about the same price.
         priceNoteEl.textContent = "결제는 판매 채널에서 · 이 페이지는 결제하지 않습니다";
+        renderFees(offer);
         if (offer.enabled && offer.url) {
           stateEl.textContent = "판매 중";
           stateEl.className = "state live";
@@ -263,13 +331,33 @@
       });
   }
 
+  function renderGrounding(grounding) {
+    var list = $("pv-grounding-list");
+    list.textContent = "";
+    var findings = (grounding && grounding.findings) || [];
+    text("pv-grounding-summary", grounding && grounding.detail ? grounding.detail : "대조 결과가 없습니다.");
+    findings.forEach(function (finding) {
+      var li = document.createElement("li");
+      var cite = document.createElement("span");
+      cite.className = "cite";
+      cite.textContent = finding.citation;
+      var said = document.createElement("span");
+      said.className = "said";
+      var mark = finding.status === "grounded" ? "✓ " : "✕ ";
+      said.textContent = mark + finding.label + " · " + finding.detail;
+      li.appendChild(cite);
+      li.appendChild(said);
+      list.appendChild(li);
+    });
+  }
+
   function renderChecks(policy) {
-    var list = document.getElementById("pv-checks");
+    var list = $("pv-checks");
     list.textContent = "";
     var checks = policy.checks || [];
     var passed = checks.filter(function (item) { return item.passed; }).length;
-    document.getElementById("pv-policy-summary").textContent =
-      policy.version + " · 검사 " + checks.length + "개 중 " + passed + "개 통과 · " + policy.notes;
+    text("pv-policy-summary",
+      policy.version + " · 검사 " + checks.length + "개 중 " + passed + "개 통과 · " + policy.notes);
     checks.forEach(function (item) {
       var li = document.createElement("li");
       var mark = document.createElement("span");
@@ -310,6 +398,7 @@
     statusEl.textContent = "엔진 " + data.engine + " · 저장 " + (data.stored ? "됨" : "안 함") +
       " · LLM " + (data.llm_used ? "사용" : "사용 안 함");
     statusEl.className = "pill " + (policy.passed ? "ok" : "no");
+    renderGrounding(data.grounding);
     renderChecks(policy);
     resultEl.classList.remove("hidden");
   }
@@ -339,7 +428,7 @@
   }
 
   runBtn.addEventListener("click", function () {
-    document.getElementById("preview").scrollIntoView({ behavior: "smooth", block: "start" });
+    $("preview").scrollIntoView({ behavior: "smooth", block: "start" });
     runPreview();
   });
   reloadBtn.addEventListener("click", runPreview);

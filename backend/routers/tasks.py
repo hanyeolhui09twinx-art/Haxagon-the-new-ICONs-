@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -19,7 +19,7 @@ from ..schemas.task import (
 )
 from ..security.auth import require_api_auth
 from ..security.custos_gate import record_human_decision
-from ..services import sovereignty_service, task_service
+from ..services import task_flow, task_service
 from ..services.orchestrator import PersonalAgentOrchestrator, decide
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
@@ -35,20 +35,30 @@ def _detail(task) -> TaskDetail:
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_api_auth)],
 )
-def create_task(payload: TaskCreate, db: Session = Depends(get_db)) -> RunResponse:
-    task = task_service.create_task(db, payload)
-    always_confirm = sovereignty_service.approval_policy(db) == "always_confirm"
-    message = "과업이 접수되었습니다."
-    if payload.auto_run and always_confirm:
-        message = "자율성 설정에 따라 확인을 기다리고 있습니다. ‘계속하기’를 누르면 시작합니다."
-    elif payload.auto_run:
-        task = PersonalAgentOrchestrator(db, task).run()
-        message = (
-            "파이프라인이 승인 게이트에 도착했습니다."
-            if task.status == TaskStatus.AWAITING_APPROVAL
-            else f"파이프라인 실행 결과: {task.status.value}"
+def create_task(
+    payload: TaskCreate,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> RunResponse:
+    outcome = task_flow.create_task(db, payload)
+    if not outcome.created:
+        # 202: nothing was stored and nothing ran. The body carries the questions
+        # that would let the next attempt run.
+        response.status_code = status.HTTP_202_ACCEPTED
+        return RunResponse(
+            ok=True,
+            message=outcome.message,
+            task=None,
+            status="needs_clarification",
+            clarification=outcome.clarification,
         )
-    return RunResponse(ok=task.status != TaskStatus.FAILED, message=message, task=_detail(task))
+    if outcome.task is None:  # pragma: no cover - a created outcome always carries one
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "과업 생성 결과가 비어 있습니다.")
+    return RunResponse(
+        ok=outcome.task.status != TaskStatus.FAILED,
+        message=outcome.message,
+        task=_detail(outcome.task),
+    )
 
 
 @router.get("", response_model=list[TaskSummary])

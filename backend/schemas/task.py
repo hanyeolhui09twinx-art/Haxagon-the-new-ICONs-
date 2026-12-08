@@ -145,6 +145,10 @@ class RunResponse(BaseModel):
     ok: bool = True
     message: str = ""
     task: TaskDetail | None = None
+    #: "created" when a task exists, "needs_clarification" when the request was
+    #: answered with questions instead of being stored.
+    status: str = "created"
+    clarification: dict | None = None
 
 
 class StatsResponse(BaseModel):

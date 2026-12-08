@@ -1,6 +1,6 @@
 """ORM models. Importing this package registers every mapper."""
 
-from .audit import APPROVAL_STATUSES, AuditEvent, CustosApproval
+from .audit import APPROVAL_STATUSES, GRANT_STATUSES, AuditEvent, CustosApproval, CustosGrant
 from .cache import EvidenceCache
 from .content import (
     CONTENT_STATUSES,
@@ -31,8 +31,10 @@ __all__ = [
     "CONTENT_STATUSES",
     "ContentArtifact",
     "CustosApproval",
+    "CustosGrant",
     "Evidence",
     "FUNNEL_STAGES",
+    "GRANT_STATUSES",
     "FUNNEL_STAGE_LABELS",
     "FUNNEL_STAGE_ORDER",
     "FunnelMetric",

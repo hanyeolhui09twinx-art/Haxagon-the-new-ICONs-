@@ -27,6 +27,10 @@ from .task import _utcnow, new_id
 #: Approval lifecycle. ``EXPIRED`` is written lazily when a stale row is read.
 APPROVAL_STATUSES = ("pending", "approved", "rejected", "expired")
 
+#: Grant lifecycle. A grant is the only thing an execution may present, and it is
+#: spent on first use: ``issued`` -> ``consumed`` happens once, atomically.
+GRANT_STATUSES = ("issued", "consumed", "expired", "revoked")
+
 
 class AuditEvent(Base):
     """One link of the audit chain. Append-only."""
@@ -66,6 +70,39 @@ class CustosApproval(Base):
     reviewer: Mapped[str | None] = mapped_column(String(80), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class CustosGrant(Base):
+    """One single-use execution grant.
+
+    The row is the authority; the token is only the handle a caller holds. Only
+    a SHA-256 of the token is stored, so a leaked database does not yield a
+    usable grant, and spending is an ``UPDATE … WHERE status = 'issued'`` whose
+    row count decides whether this call was the one that consumed it.
+
+    What the grant is bound to is stored on the row, not inside the token: the
+    action, the resource, the argument digest, the evidence digest and an
+    expiry. A MAC over the whole set is what makes a forged token fail — a
+    caller cannot edit a field and re-sign it without the process key.
+    """
+
+    __tablename__ = "custos_grants"
+
+    id: Mapped[str] = mapped_column(String(48), primary_key=True, default=lambda: new_id("grt_"))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    agent_id: Mapped[str] = mapped_column(String(80), nullable=False)
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    resource: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    request_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    evidence_digest: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    nonce: Mapped[str] = mapped_column(String(64), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    audit_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    chain_hash: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="issued")
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    consumer: Mapped[str | None] = mapped_column(String(80), nullable=True)
 
 
 @sa_event.listens_for(AuditEvent, "before_update")

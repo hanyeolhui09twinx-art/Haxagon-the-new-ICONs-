@@ -27,8 +27,16 @@ from backend.schemas.content import ContentGenerateRequest, ContentSource
 from backend.services import content_service as cs
 
 SOURCES = [
-    ContentSource(title="콘텐츠 제작 시간 측정 노트", url="https://example.com/notes/time"),
-    ContentSource(title="1인 창업 첫 주 판매 기록", url="https://example.com/records/first-week"),
+    ContentSource(
+        title="콘텐츠 제작 시간 측정 노트",
+        url="https://example.com/notes/time",
+        excerpt="실측 기록: 기획은 30분, 촬영은 한 번, 편집은 템플릿으로 끝냅니다. 다음 편도 같은 순서로 만들었습니다.",
+    ),
+    ContentSource(
+        title="1인 창업 첫 주 판매 기록",
+        url="https://example.com/records/first-week",
+        excerpt="1주 차 판매 기록: 첫 주에는 3편만 만들고 1편만 판매 페이지로 보냈습니다. 나머지는 반응을 본 뒤로 미뤘습니다.",
+    ),
 ]
 POINTS = [
     "기획은 30분, 촬영은 한 번, 편집은 템플릿으로 끝냅니다 [출처 1]",

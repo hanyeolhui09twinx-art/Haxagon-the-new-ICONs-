@@ -273,6 +273,45 @@ The voice features are browser-native, not a cloud speech service:
   decisions in the same domain into a citable evidence row (`과업 메모리`) on
   later tasks.
 
+## Execution contract (T-007)
+
+A decision is not a permission. The gate separates the two, and this is the
+path an effect actually travels:
+
+```
+submit(request)                    -> ALLOW | HUMAN_APPROVAL | BLOCK   (a judgement, nothing runs)
+review(approval_id, approve=True)  -> approval is a state, bound to request digest
+execute_approved(request, id)      -> re-evaluates policy
+                                   -> requires evidence for side-effect actions
+                                   -> appends ALLOW to the audit chain
+                                   -> issues one HMAC-sealed grant (60 s TTL)
+consume_grant(token, request)      -> verifies MAC, action, target, args digest,
+                                      evidence digest, expiry
+                                   -> conditional UPDATE status='issued'
+                                   -> one winner, then CONSUMED on the chain
+```
+
+* **Evidence before action.** `SIDE_EFFECT_ACTIONS` (`publish_content`,
+  `delete_task`, `send_message`, `deploy`, `wire_money`, …) cannot execute
+  without at least one `CustosEvidence`. Only the excerpt *digest* is stored,
+  so an unpublished draft never lands in a log file. When evidence carries a
+  claim, the gate re-runs the claim/excerpt comparison itself rather than
+  trusting the policy verdict from earlier.
+* **The grant is the only key.** It is bound to the action, resource, argument
+  digest, evidence digest and an expiry; the MAC key lives in process memory, so
+  editing a row to widen a grant breaks the signature. Spending is
+  `UPDATE … WHERE status='issued'`, so two callers cannot both spend it.
+* **Citations are compared, not counted.** `citations_grounded` checks every
+  `[출처 N]` against that source's excerpt (`backend/security/grounding.py`):
+  numbers after Korean normalisation (`3만 원` = `30,000원`, `1시간` = `60분`),
+  verbatim quotations, and vocabulary overlap for prose. A source with no
+  excerpt cannot back a citation.
+* **Clarify before build.** `backend/services/preflight.py` returns structured
+  questions for an underspecified request; nothing is stored and nothing runs
+  (`202`). The command surface (`backend/services/command_bus.py`) exposes the
+  same actions to the UI, JSON API and CLI, with schemas generated from the
+  models the routes validate against.
+
 ## Enterprise deployment
 
 `Dockerfile`, `docker-compose.yml` and `.env.example` are the whole deployment.

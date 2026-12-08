@@ -25,11 +25,21 @@ class ContentSource(BaseModel):
     ``url`` must be http(s): a draft that cites ``javascript:`` or a local file
     path is not a citation, and rendering it as a link would be a hole in the
     page rather than a source.
+
+    ``excerpt`` is the passage a claim is checked against. Without it a
+    ``[출처 N]`` marker is only a promise, so a cited source that has no excerpt
+    fails the grounding check — the draft is asked for the quotation instead of
+    being published on the strength of a URL.
     """
 
     title: str = Field(min_length=2, max_length=200)
     url: str = Field(min_length=8, max_length=500)
     publisher: str = Field(default="", max_length=120)
+    excerpt: str = Field(
+        default="",
+        max_length=2000,
+        description="출처에서 그대로 옮긴 문장. 인용 [출처 N]은 이 발췌와 대조됩니다.",
+    )
 
     @field_validator("url")
     @classmethod
@@ -45,6 +55,14 @@ class ContentSource(BaseModel):
         cleaned = " ".join(value.split())
         if len(cleaned) < 2:
             raise ValueError("출처 제목을 2자 이상 적어 주세요.")
+        return cleaned
+
+    @field_validator("excerpt")
+    @classmethod
+    def _excerpt_shape(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if cleaned and len(cleaned) < 20:
+            raise ValueError("발췌는 20자 이상이어야 대조에 쓸 수 있습니다. 비워 두려면 비워 두세요.")
         return cleaned
 
 

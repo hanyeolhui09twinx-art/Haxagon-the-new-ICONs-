@@ -86,7 +86,7 @@
           <button class="btn btn-primary ask-submit" id="quick-submit" type="button">시작하기</button>
         </div>
 
-        <p class="ask-hint">말로 해도 됩니다. 마이크 버튼을 누르고 천천히 이야기하세요.</p>
+        <p class="ask-hint">말로 해도 됩니다. 마이크 버튼을 누르고 천천히 이야기하세요. 빠진 내용이 있으면 시작 전에 먼저 물어봅니다.</p>
 
         <div class="examples" aria-label="예시">
           <button class="example" type="button" data-example="우리 가게 예약을 관리하는 웹사이트를 만들고 싶어요">웹사이트 만들기</button>
@@ -392,6 +392,13 @@
             <svg class="ico" aria-hidden="true"><use href="#i-close"></use></svg>
           </button>
         </div>
+      </div>
+
+      <!-- Clarify-before-build: the server answers an underspecified request
+           with questions instead of a task, and they land here. -->
+      <div class="clarify" id="clarify-box" hidden>
+        <p class="clarify-title" id="clarify-title">시작하기 전에 확인할 것</p>
+        <ul class="clarify-list" id="clarify-list"></ul>
       </div>
 
       <label class="field">

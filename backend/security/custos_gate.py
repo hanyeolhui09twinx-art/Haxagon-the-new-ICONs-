@@ -30,19 +30,22 @@ below exist so callers can be explicit about which layer they mean.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import re
+import secrets
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
 from typing import Any, Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from ..models.audit import AuditEvent, CustosApproval
+from ..models.audit import AuditEvent, CustosApproval, CustosGrant
 from ..models.task import _utcnow, new_id
+from .grounding import ground
 from .redaction import redact_value
 
 # --- explicit type aliases (zero name collision with the rest of HAXAGON) ---
@@ -59,8 +62,37 @@ CustosApprovalStatus = Literal["pending", "approved", "rejected", "expired"]
 #: ``prev_hash`` is visibly wrong instead of quietly matching.
 GENESIS_HASH = "0" * 64
 DEFAULT_APPROVAL_TTL_SECONDS = 900
+#: How long an issued grant is worth presenting. Short on purpose: the gap
+#: between "the gate said yes" and "the effect happened" should be small enough
+#: that a second thought in the meantime still costs nothing.
+DEFAULT_GRANT_TTL_SECONDS = 60
 MAX_PARAMETERS_BYTES = 16_384
 MAX_PREVIEW_CHARS = 2_000
+MAX_EVIDENCE_ITEMS = 12
+MIN_EXCERPT_CHARS = 20
+MAX_EXCERPT_CHARS = 4_000
+MAX_EVIDENCE_CHARS = 12_000
+
+#: Actions whose execution changes something outside the gate's own records.
+#: Drafting is not one of them; publishing, deleting, sending and paying are.
+#: These are the actions that cannot execute on a policy decision alone: they
+#: need evidence first, and a grant to spend.
+SIDE_EFFECT_ACTIONS: frozenset[str] = frozenset(
+    {
+        "publish_content",
+        "delete_task",
+        "send_message",
+        "deploy",
+        "wire_money",
+        "transfer_funds",
+        "delete_data",
+    }
+)
+
+#: The process-local MAC key. It is never written to disk, an environment
+#: variable or the repository: a restart invalidates outstanding grants, which
+#: is the correct lifetime for a token that lives 60 seconds anyway.
+_PROCESS_KEY = secrets.token_bytes(32)
 
 IDENTIFIER_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_.:-]{0,63}$")
 RESOURCE_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9_.:-]{0,199}$")
@@ -96,6 +128,30 @@ class CustosApprovalConflict(CustosGateError):
 
 
 class CustosApprovalExpired(CustosGateError):
+    pass
+
+
+class CustosEvidenceRequired(CustosGateError):
+    """A side-effect action was executed without evidence."""
+
+
+class CustosEvidenceRejected(CustosGateError):
+    """Evidence was supplied, but a claim in it is not supported by its excerpt."""
+
+
+class CustosGrantError(CustosGateError):
+    """Base error for the single-use execution grant."""
+
+
+class CustosGrantInvalid(CustosGrantError):
+    """MAC mismatch, unknown id, or a grant bound to a different request."""
+
+
+class CustosGrantExpired(CustosGrantError):
+    pass
+
+
+class CustosGrantConsumed(CustosGrantError):
     pass
 
 
@@ -153,6 +209,67 @@ def reject_raw_secrets(value: Any, path: CustosParameterPath = "parameters") -> 
 
 
 @dataclass(frozen=True)
+class CustosEvidence:
+    """One reason the requested effect is justified, and where it came from.
+
+    ``excerpt`` is the passage the claim is checked against. It is deliberately
+    **not** persisted: the audit log and the grant record keep a digest of it
+    (and of the claim), so the chain can prove *which* evidence justified an
+    action without copying an unpublished draft into a log file.
+
+    ``claim`` is optional. When it is present the gate cross-verifies it against
+    the excerpt before the action may execute — the same deterministic
+    comparison the content checker uses, run again at the moment of execution
+    because a policy pass from ten minutes ago is not the same thing as evidence.
+    """
+
+    source: str
+    excerpt: str
+    claim: str = ""
+    observed_at: str = ""
+    primary: bool = False
+
+    def __post_init__(self) -> None:
+        if not str(self.source).strip() or len(self.source) > 500:
+            raise CustosParameterError("evidence source must be a non-empty id or URL under 500 chars.")
+        cleaned = " ".join(str(self.excerpt).split())
+        if len(cleaned) < MIN_EXCERPT_CHARS:
+            raise CustosParameterError(
+                f"evidence excerpt must be at least {MIN_EXCERPT_CHARS} characters."
+            )
+        if len(cleaned) > MAX_EXCERPT_CHARS:
+            raise CustosParameterError(f"evidence excerpt exceeds {MAX_EXCERPT_CHARS} characters.")
+        if len(str(self.claim)) > 500:
+            raise CustosParameterError("evidence claim exceeds 500 characters.")
+        if len(str(self.observed_at)) > 40:
+            raise CustosParameterError("evidence observed_at exceeds 40 characters.")
+
+    @property
+    def excerpt_digest(self) -> str:
+        return hashlib.sha256(" ".join(self.excerpt.split()).encode("utf-8")).hexdigest()
+
+    @property
+    def claim_digest(self) -> str:
+        if not self.claim.strip():
+            return ""
+        return hashlib.sha256(" ".join(self.claim.split()).encode("utf-8")).hexdigest()
+
+    @property
+    def digest(self) -> str:
+        return hashlib.sha256(canonical_json(self.reference()).encode("utf-8")).hexdigest()
+
+    def reference(self) -> dict[str, Any]:
+        """What is persisted and bound: source plus digests, never the excerpt."""
+        return {
+            "source": self.source,
+            "excerpt_digest": self.excerpt_digest,
+            "claim_digest": self.claim_digest,
+            "observed_at": self.observed_at,
+            "primary": bool(self.primary),
+        }
+
+
+@dataclass(frozen=True)
 class CustosActionRequest:
     """One authorization request: who wants to do what, to which resource."""
 
@@ -161,6 +278,7 @@ class CustosActionRequest:
     resource: CustosResourceId
     parameters: CustosParameters = field(default_factory=dict)
     request_id: str = ""
+    evidence: tuple[CustosEvidence, ...] = ()
 
     def __post_init__(self) -> None:
         if not IDENTIFIER_RE.match(self.agent_id):
@@ -177,8 +295,25 @@ class CustosActionRequest:
         if len(encoded) > MAX_PARAMETERS_BYTES:
             raise CustosParameterError("parameters exceed the 16 KiB limit.")
         reject_raw_secrets(self.parameters)
+        if not isinstance(self.evidence, tuple):
+            raise CustosParameterError("evidence must be a tuple of CustosEvidence.")
+        if len(self.evidence) > MAX_EVIDENCE_ITEMS:
+            raise CustosParameterError(f"evidence exceeds {MAX_EVIDENCE_ITEMS} items.")
+        for item in self.evidence:
+            if not isinstance(item, CustosEvidence):
+                raise CustosParameterError("evidence items must be CustosEvidence.")
+        total = sum(len(item.excerpt) for item in self.evidence)
+        if total > MAX_EVIDENCE_CHARS:
+            raise CustosParameterError(f"evidence excerpts exceed {MAX_EVIDENCE_CHARS} characters.")
 
     def to_dict(self) -> dict[str, Any]:
+        """The request's identity for approvals: who, what, which target, which args.
+
+        Evidence is deliberately not part of this digest. The approval answers
+        "may this action happen to this target with these arguments"; the grant
+        answers the narrower "may *this* execution, with *this* evidence, happen
+        now". Mixing them would mean a person had to approve a specific excerpt.
+        """
         return {
             "agent_id": self.agent_id,
             "action": self.action,
@@ -186,6 +321,15 @@ class CustosActionRequest:
             "parameters": self.parameters,
             "request_id": self.request_id,
         }
+
+    @property
+    def evidence_digest(self) -> str:
+        """One digest over the ordered evidence set; the grant binds this value."""
+        if not self.evidence:
+            return ""
+        return hashlib.sha256(
+            canonical_json([item.reference() for item in self.evidence]).encode("utf-8")
+        ).hexdigest()
 
     @property
     def digest(self) -> str:
@@ -466,10 +610,186 @@ class CustosGateOutcome:
     audit_seq: int | None = None
     audit_hash: CustosAuditHash = ""
     approval: CustosApproval | None = None
+    grant: "CustosGrantHandle | None" = None
+
+
+@dataclass(frozen=True)
+class CustosGrantHandle:
+    """The caller's handle on one issued grant.
+
+    ``token`` is shown once, to the caller that just earned it, and never again:
+    the store keeps only its hash. Treat it like a one-time key handed across a
+    counter — present it once and it is spent.
+    """
+
+    id: str
+    token: str = field(repr=False)
+    action: str
+    resource: str
+    request_digest: str
+    evidence_digest: str
+    expires_at: datetime
+    audit_seq: int | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        """Public shape. The token is not in it unless the caller asks for it."""
+        return {
+            "id": self.id,
+            "action": self.action,
+            "resource": self.resource,
+            "request_digest": self.request_digest,
+            "evidence_digest": self.evidence_digest,
+            "expires_at": self.expires_at.isoformat(timespec="seconds"),
+            "single_use": True,
+            "audit_seq": self.audit_seq,
+        }
+
+
+class CustosGrantStore:
+    """Issues and spends single-use grants bound to one exact execution.
+
+    The token is ``<id>.<nonce>.<mac>``. The MAC covers the grant's id, nonce,
+    expiry, argument digest and evidence digest, so every field a caller could
+    try to change is inside the signature. Spending is one conditional UPDATE:
+    two callers racing on the same token cannot both win, and the loser is told
+    it was already consumed rather than silently doing the effect twice.
+    """
+
+    def __init__(
+        self,
+        db: Session,
+        *,
+        key: bytes | None = None,
+        ttl_seconds: int = DEFAULT_GRANT_TTL_SECONDS,
+    ) -> None:
+        self.db = db
+        self.key = key or _PROCESS_KEY
+        self.ttl_seconds = ttl_seconds
+
+    # -- helpers -------------------------------------------------------
+    def _mac(self, *, grant_id: str, nonce: str, expires_at: datetime, request_digest: str, evidence_digest: str) -> str:
+        material = "|".join(
+            [grant_id, nonce, str(int(expires_at.timestamp())), request_digest, evidence_digest]
+        ).encode("utf-8")
+        return hmac.new(self.key, material, hashlib.sha256).hexdigest()
+
+    @staticmethod
+    def _token_hash(token: str) -> str:
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    # -- write ---------------------------------------------------------
+    def issue(
+        self,
+        request: CustosActionRequest,
+        *,
+        audit_seq: int | None = None,
+        chain_hash: str = "",
+    ) -> CustosGrantHandle:
+        grant_id = new_id("grt_")
+        nonce = secrets.token_hex(16)
+        expires_at = _utcnow() + timedelta(seconds=self.ttl_seconds)
+        mac = self._mac(
+            grant_id=grant_id,
+            nonce=nonce,
+            expires_at=expires_at,
+            request_digest=request.digest,
+            evidence_digest=request.evidence_digest,
+        )
+        token = f"{grant_id}.{nonce}.{mac}"
+        row = CustosGrant(
+            id=grant_id,
+            created_at=_utcnow(),
+            expires_at=expires_at,
+            agent_id=request.agent_id,
+            action=request.action,
+            resource=request.resource,
+            request_digest=request.digest,
+            evidence_digest=request.evidence_digest,
+            nonce=nonce,
+            token_hash=self._token_hash(token),
+            audit_seq=audit_seq,
+            chain_hash=chain_hash,
+            status="issued",
+        )
+        self.db.add(row)
+        self.db.commit()
+        self.db.refresh(row)
+        return CustosGrantHandle(
+            id=row.id,
+            token=token,
+            action=row.action,
+            resource=row.resource,
+            request_digest=row.request_digest,
+            evidence_digest=row.evidence_digest,
+            expires_at=row.expires_at,
+            audit_seq=row.audit_seq,
+        )
+
+    # -- read ----------------------------------------------------------
+    def get(self, grant_id: str) -> CustosGrant | None:
+        return self.db.get(CustosGrant, grant_id)
+
+    def recent(self, limit: int = 20) -> list[CustosGrant]:
+        return list(
+            self.db.execute(select(CustosGrant).order_by(CustosGrant.created_at.desc()).limit(limit)).scalars()
+        )
+
+    # -- spend ---------------------------------------------------------
+    def consume(self, token: str, request: CustosActionRequest, *, consumer: str = "agent") -> CustosGrant:
+        """Spend ``token`` on ``request``. Raises rather than reusing anything."""
+        parts = str(token or "").split(".")
+        if len(parts) != 3 or not all(parts):
+            raise CustosGrantInvalid("grant token is malformed")
+        grant_id, nonce, presented_mac = parts
+        row = self.db.get(CustosGrant, grant_id)
+        if row is None:
+            raise CustosGrantInvalid("grant not found")
+        if not hmac.compare_digest(row.token_hash, self._token_hash(token)):
+            raise CustosGrantInvalid("grant token does not match the issued one")
+        expected_mac = self._mac(
+            grant_id=row.id,
+            nonce=nonce,
+            expires_at=row.expires_at,
+            request_digest=row.request_digest,
+            evidence_digest=row.evidence_digest,
+        )
+        if not hmac.compare_digest(expected_mac, presented_mac) or not hmac.compare_digest(row.nonce, nonce):
+            raise CustosGrantInvalid("grant signature does not verify")
+        if row.status != "issued":
+            raise CustosGrantConsumed(f"grant is already {row.status}")
+        if row.expires_at <= _utcnow():
+            row.status = "expired"
+            self.db.commit()
+            raise CustosGrantExpired("grant expired before it was spent")
+        if row.action != request.action or row.resource != request.resource:
+            raise CustosGrantInvalid("grant is bound to a different action or target")
+        if row.request_digest != request.digest:
+            raise CustosGrantInvalid("grant is bound to different arguments")
+        if row.evidence_digest != request.evidence_digest:
+            raise CustosGrantInvalid("grant is bound to different evidence")
+
+        result = self.db.execute(
+            update(CustosGrant)
+            .where(CustosGrant.id == row.id, CustosGrant.status == "issued")
+            .values(status="consumed", consumed_at=_utcnow(), consumer=consumer[:80])
+        )
+        if result.rowcount != 1:
+            # Nothing was written; no rollback, so the caller's session keeps
+            # whatever it had already done.
+            raise CustosGrantConsumed("grant was consumed by another execution")
+        self.db.commit()
+        self.db.refresh(row)
+        return row
 
 
 class CustosGate:
-    """Policy + approval + audit in one call."""
+    """Policy + approval + evidence + grant + audit in one object.
+
+    ``submit`` only judges. Nothing executes on a decision: a side-effect
+    action executes through :meth:`execute_approved`, which requires the
+    person's approval, non-empty evidence, and then issues a single-use grant
+    the caller must spend before (and only once for) the effect.
+    """
 
     def __init__(
         self,
@@ -477,11 +797,36 @@ class CustosGate:
         engine: CustosPolicyEngine | None = None,
         audit: CustosAuditLog | None = None,
         approvals: CustosApprovalStore | None = None,
+        grants: CustosGrantStore | None = None,
     ) -> None:
         self.db = db
         self.engine = engine or CustosPolicyEngine()
         self.audit = audit or CustosAuditLog(db)
         self.approvals = approvals or CustosApprovalStore(db)
+        self.grants = grants or CustosGrantStore(db)
+
+    def _require_evidence(self, request: CustosActionRequest) -> None:
+        """Evidence-before-action, and the claim inside it cross-verified.
+
+        A missing or empty excerpt is refused, because "회의에서 결정됨" is not
+        something a later audit can check. A claim that the excerpt does not
+        support is refused too: evidence that says one thing while the source
+        says another is worse than no evidence, since it makes a refusal look
+        like diligence.
+        """
+        if request.action not in SIDE_EFFECT_ACTIONS:
+            return
+        if not request.evidence:
+            raise CustosEvidenceRequired(
+                f"{request.action} is a side-effect action: it needs non-empty evidence before it can run"
+            )
+        for item in request.evidence:
+            if item.claim.strip():
+                verdict = ground(item.claim, item.excerpt)
+                if not verdict.grounded:
+                    raise CustosEvidenceRejected(
+                        f"evidence from {item.source} does not support its claim: {verdict.detail}"
+                    )
 
     def submit(self, request: CustosActionRequest, actor: str = "agent") -> CustosGateOutcome:
         """Evaluate one request and record the decision. Never executes a tool."""
@@ -560,6 +905,11 @@ class CustosGate:
         apply, and the call raises instead of spending it. The policy is
         re-evaluated first, so an action that became blocked cannot ride an old
         approval through.
+
+        For a side-effect action this also enforces evidence-before-action and
+        ends with a single-use grant bound to this exact request and this
+        evidence set. Returning an ALLOW here is not permission to act: the
+        grant has to be spent, once, and that spend is itself on the chain.
         """
         approval = self.approvals.get(approval_id)
         if approval.status != "approved":
@@ -570,9 +920,14 @@ class CustosGate:
             )
         if approval.action != request.action or approval.resource != request.resource:
             raise CustosApprovalConflict("approval does not cover this action and resource")
+        if approval.expires_at <= _utcnow():
+            # A deadline that only guards the review would leave an approval
+            # spendable forever after it was granted.
+            raise CustosApprovalExpired("approval expired before it was spent")
         decision, reason = self.engine.evaluate(request)
         if decision is CustosDecision.BLOCK:
             raise CustosBlocked(reason)
+        self._require_evidence(request)
         entry = self.audit.append(
             actor=actor,
             agent_id=request.agent_id,
@@ -583,6 +938,7 @@ class CustosGate:
             request_digest=request.digest,
             parameters=request.parameters,
         )
+        grant = self.grants.issue(request, audit_seq=entry.seq, chain_hash=entry.entry_hash)
         return CustosGateOutcome(
             CustosDecision.ALLOW,
             f"approved by {approval.reviewer or 'operator'} ({approval.id})",
@@ -590,7 +946,34 @@ class CustosGate:
             entry.seq,
             entry.entry_hash,
             approval=approval,
+            grant=grant,
         )
+
+    def consume_grant(
+        self,
+        token: str,
+        request: CustosActionRequest,
+        actor: str = "agent",
+    ) -> CustosGrant:
+        """Spend a grant on the execution it was issued for, exactly once.
+
+        This is the last gate before an effect: the token is verified against
+        the MAC, checked against the action, target, arguments and evidence it
+        was bound to, and only then marked consumed in a conditional update. A
+        second call with the same token fails — which is the whole point, since
+        an effect that can be replayed is not authorized, it is just possible.
+        """
+        row = self.grants.consume(token, request, consumer=actor)
+        self.audit.append(
+            actor=actor,
+            agent_id=request.agent_id,
+            action=request.action,
+            resource=request.resource,
+            decision="CONSUMED",
+            reason=f"grant {row.id} spent for this exact request",
+            request_digest=request.digest,
+        )
+        return row
 
 
 def record_rejected_request(
@@ -641,6 +1024,10 @@ def record_human_decision(
 
 
 __all__ = [
+    "DEFAULT_GRANT_TTL_SECONDS",
+    "MAX_EVIDENCE_CHARS",
+    "MAX_EVIDENCE_ITEMS",
+    "SIDE_EFFECT_ACTIONS",
     "CustosActionName",
     "CustosActionRequest",
     "CustosAgentId",
@@ -656,9 +1043,18 @@ __all__ = [
     "CustosBlocked",
     "CustosDecision",
     "CustosDecisionValue",
+    "CustosEvidence",
+    "CustosEvidenceRejected",
+    "CustosEvidenceRequired",
     "CustosGate",
     "CustosGateError",
     "CustosGateOutcome",
+    "CustosGrantConsumed",
+    "CustosGrantError",
+    "CustosGrantExpired",
+    "CustosGrantHandle",
+    "CustosGrantInvalid",
+    "CustosGrantStore",
     "CustosParameterError",
     "CustosParameterPath",
     "CustosParameters",
