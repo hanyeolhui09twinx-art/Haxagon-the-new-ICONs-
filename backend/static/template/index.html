@@ -238,7 +238,9 @@
       .then(function (data) {
         var offer = data.template || {};
         priceEl.textContent = offer.label || "가격 정보 없음";
-        priceNoteEl.textContent = offer.vat_included ? "VAT 포함 · 결제 기능 없음" : "";
+        // The label already carries "VAT 포함"; repeating it here would read as
+        // two different statements about the same price.
+        priceNoteEl.textContent = "결제는 판매 채널에서 · 이 페이지는 결제하지 않습니다";
         if (offer.enabled && offer.url) {
           stateEl.textContent = "판매 중";
           stateEl.className = "state live";
