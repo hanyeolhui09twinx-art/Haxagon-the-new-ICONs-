@@ -248,7 +248,9 @@
         } else {
           stateEl.textContent = "출시 전";
           stateEl.className = "state";
-          offerNoteEl.textContent = offer.note || "판매 페이지가 아직 열리지 않았습니다.";
+          // Not `offer.note`: the API note names an environment variable, which
+          // is the operator's business, not a visitor's reading.
+          offerNoteEl.textContent = "판매 페이지가 아직 열리지 않았습니다. 지금은 아래 무료 미리보기만 제공합니다.";
         }
       })
       .catch(function () {
