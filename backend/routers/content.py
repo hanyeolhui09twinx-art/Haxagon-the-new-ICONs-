@@ -228,3 +228,52 @@ def template() -> dict:
     block = content_service.template_block()
     # Publishing never skips a failed check; there is no lenient mode to report.
     return {"ok": True, "template": block, "policy_strict": True}
+
+
+@router.get("/template/preview")
+def template_preview() -> dict:
+    """What this server's engine produces right now, for the fixed example.
+
+    Public on purpose: the landing page is what a stranger sees first, and a
+    preview behind a token teaches them nothing. The input is the constant
+    ``PREVIEW_REQUEST`` — no request parameter reaches the generator — and the
+    call stores nothing (no artifact row, no gate record, no funnel event), so
+    an anonymous visitor can read a preview but cannot fill the database with
+    drafts or into the approval queue.
+
+    Everything the page shows comes from this response, including the check
+    list and the digest: the landing claims nothing the engine does not do.
+    """
+    result = content_service.preview_artifact(content_service.PREVIEW_REQUEST)
+    artifact = result["artifact"]
+    verdict = result["verdict"]
+    return {
+        "ok": True,
+        "stored": False,
+        "engine": "local",
+        "llm_used": False,
+        "preview": {
+            "topic": artifact["topic"],
+            "audience": artifact["audience"],
+            "platform": artifact["platform"],
+            "hook_0_5s": artifact["hook_0_5s"],
+            "retention_3s": artifact["retention_3s"],
+            "body": artifact["body"],
+            "sources": artifact["sources"],
+            "sources_verified": artifact["sources_verified"],
+            "sources_note": artifact["sources_note"],
+            "ai_disclosure": artifact["ai_disclosure"],
+            "cta": artifact["cta"]["text"],
+            "hashtags": artifact["hashtags"],
+            "digest": result["digest"],
+        },
+        "policy": {
+            "version": artifact["policy_version"],
+            "passed": verdict["passed"],
+            "verdict": verdict["verdict"],
+            "score": verdict["score"],
+            "notes": verdict["notes"],
+            "checks": verdict["checks"],
+            "checked_at": verdict["checked_at"],
+        },
+    }

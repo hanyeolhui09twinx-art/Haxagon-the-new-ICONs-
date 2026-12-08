@@ -46,6 +46,7 @@ PUBLIC_API_GET_PATHS: frozenset[str] = frozenset(
     {
         "/api/content/funnel",
         "/api/content/template",
+        "/api/content/template/preview",
     }
 )
 
@@ -59,6 +60,7 @@ PUBLIC_PATHS: frozenset[str] = frozenset(
         "/",
         "/learning",
         "/content",
+        "/template",
         "/robots.txt",
         "/sitemap.xml",
         "/favicon.svg",

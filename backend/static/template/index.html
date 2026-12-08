@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light" />
+<title>HAXAGON 콘텐츠 템플릿 — 무료 미리보기와 구성 안내</title>
+<meta name="description" content="HAXAGON 콘텐츠 템플릿: 주제와 출처로 0.5초 훅·3초 리텐션·본문 초안을 만들고, 정책 검사 14항목을 모두 통과해야 사람 승인 단계로 넘어가는 워크플로 패키지. 이 페이지에서 이 서버의 실제 엔진이 방금 생성한 결과를 무료로 확인할 수 있습니다." />
+<meta name="keywords" content="HAXAGON, 콘텐츠 템플릿, 숏폼 워크플로, 정책 검사, 사람 승인, 퍼널" />
+<meta name="robots" content="index, follow" />
+<meta property="og:title" content="HAXAGON 콘텐츠 템플릿" />
+<meta property="og:description" content="0.5초 훅 → 3초 리텐션 → 정책 검사 14항목 → 사람 승인 → 발행 준비물. 이 서버의 실제 엔진이 생성한 결과를 무료로 확인하세요." />
+<meta property="og:type" content="product" />
+<meta property="og:site_name" content="HAXAGON" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<style>
+  :root{
+    --bg:#ffffff;--surface-soft:#f8f9fa;--surface-2:#f1f3f4;--border:#e5e7eb;--border-strong:#dadce0;
+    --text:#1f2937;--text-strong:#111827;--muted:#5f6368;
+    --accent:#1a73e8;--accent-soft:#e8f0fe;--green:#188038;--green-soft:#e6f4ea;
+    --amber:#b06000;--amber-soft:#fef7e0;--red:#d93025;--red-soft:#fce8e6;
+    --radius:16px;--radius-sm:10px;
+    --shadow-1:0 1px 2px rgba(60,64,67,.12),0 1px 3px 1px rgba(60,64,67,.08);
+    --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--surface-soft);color:var(--text);font-family:var(--font);line-height:1.6}
+  header{background:#fff;border-bottom:1px solid var(--border);padding:18px 24px}
+  .wrap{max-width:960px;margin:0 auto}
+  .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+  .brand{font-size:15px;font-weight:600;color:var(--text-strong);letter-spacing:-.2px}
+  .top nav{display:flex;gap:14px;font-size:13px}
+  .top nav a{color:var(--muted);text-decoration:none}
+  .top nav a:hover{color:var(--accent)}
+  main{padding:24px}
+  .hero{background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-1);padding:32px}
+  h1{font-size:30px;line-height:1.3;margin:0 0 12px;color:var(--text-strong);letter-spacing:-.6px}
+  .lede{font-size:15px;color:var(--text);margin:0;max-width:44em}
+  .price-row{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;margin:20px 0 6px}
+  .price{font-size:22px;font-weight:700;color:var(--text-strong)}
+  .price-note{font-size:12px;color:var(--muted)}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+  button{font-family:inherit;font-size:14px;border-radius:999px;border:1px solid var(--border-strong);background:#fff;color:var(--text);padding:10px 18px;cursor:pointer}
+  button:hover{background:var(--surface-2)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{background:#1765cc}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  a.link-btn{display:inline-block;font-size:14px;border-radius:999px;background:var(--accent);color:#fff;padding:10px 18px;text-decoration:none}
+  a.ghost{display:inline-block;font-size:14px;border-radius:999px;border:1px solid var(--border-strong);color:var(--text);padding:10px 18px;text-decoration:none;background:#fff}
+  .state{display:inline-block;font-size:12px;border-radius:999px;padding:4px 12px;background:var(--amber-soft);color:var(--amber)}
+  .state.live{background:var(--green-soft);color:var(--green)}
+  section.card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-1);padding:24px;margin-top:16px}
+  h2{font-size:18px;margin:0 0 6px;color:var(--text-strong)}
+  .sub{font-size:13px;color:var(--muted);margin:0 0 14px}
+  .notice{font-size:12.5px;color:#0b4a52;background:#e4f7f9;border-radius:var(--radius-sm);padding:11px 13px;margin:0 0 14px}
+  .block{background:var(--surface-soft);border-radius:var(--radius-sm);padding:14px;margin:10px 0}
+  .block h3{margin:0 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .block p{margin:0;font-size:14px;white-space:pre-wrap;word-break:break-word}
+  .meta{font-size:12px;color:var(--muted);margin-top:8px}
+  .mono{font-family:var(--mono);font-size:12px;word-break:break-all}
+  .checks{list-style:none;margin:0;padding:0}
+  .checks li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--border);font-size:13px}
+  .checks li:first-child{border-top:0}
+  .mark{flex:0 0 18px;text-align:center;font-weight:700}
+  .mark.ok{color:var(--green)}
+  .mark.no{color:var(--red)}
+  .check-label{font-weight:500;color:var(--text-strong)}
+  .check-detail{color:var(--muted);font-size:12px}
+  .pill{display:inline-block;border-radius:999px;padding:4px 11px;font-size:12px;background:var(--surface-2);color:var(--muted)}
+  .pill.ok{background:var(--green-soft);color:var(--green)}
+  .pill.no{background:var(--red-soft);color:var(--red)}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+  @media (max-width:780px){.cards{grid-template-columns:1fr}}
+  .mini{border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;background:#fff}
+  .mini h3{margin:0 0 6px;font-size:14px;color:var(--text-strong)}
+  .mini p{margin:0;font-size:13px;color:var(--muted)}
+  ul.plain{margin:8px 0 0;padding-left:18px;font-size:14px}
+  ul.plain li{margin:6px 0}
+  ul.plain strong{color:var(--text-strong)}
+  .error{color:var(--red);font-size:13px;margin:10px 0 0}
+  .hidden{display:none !important}
+  footer{padding:8px 24px 40px;color:var(--muted);font-size:12px}
+  footer .wrap{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
+  footer a{color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <span class="brand">HAXAGON · 콘텐츠 템플릿</span>
+    <nav>
+      <a href="/">← Control Tower</a>
+      <a href="/content">콘텐츠 스튜디오</a>
+      <a href="/learning">학습 규칙 검토</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- Hero: the offer in one screen. Price and offer state come from the API;
+       this file never carries a price that could go stale. -->
+  <div class="hero">
+    <h1>콘텐츠를 만드는 규칙을, 파일 하나로.</h1>
+    <p class="lede">
+      주제와 출처만 넣으면 <strong>0.5초 훅 · 3초 리텐션 · 본문 초안</strong>이 나오고,
+      <strong>정책 검사</strong>를 모두 통과해야 <strong>사람 승인</strong> 단계로 넘어갑니다.
+      그 승인 뒤에만 발행 준비물이 만들어집니다. 이 페이지는 그 워크플로를 그대로 쓰는 템플릿을 소개합니다.
+    </p>
+    <div class="price-row">
+      <span class="price" id="price">가격 확인 중…</span>
+      <span class="price-note" id="price-note"></span>
+      <span class="state" id="offer-state">판매 상태 확인 중…</span>
+    </div>
+    <div class="row">
+      <button class="primary" id="preview-run" type="button">무료 미리보기 보기</button>
+      <a class="ghost hidden" id="buy-link" href="#" rel="noopener">구매 페이지 열기</a>
+      <a class="ghost" href="/content">스튜디오에서 직접 해 보기</a>
+    </div>
+    <p class="meta" id="offer-note">판매 정보를 확인하는 중…</p>
+  </div>
+
+  <!-- Free preview: generated by this server's engine on request. Nothing is
+       stored, and the response says so — the page repeats what it was told. -->
+  <section class="card" id="preview" aria-labelledby="preview-title">
+    <h2 id="preview-title">무료 미리보기</h2>
+    <p class="sub">
+      아래 결과는 이 서버의 로컬 엔진이 <strong>지금</strong> 만든 것입니다. 저장되지 않고, LLM도 호출하지 않습니다.
+      같은 입력이면 같은 결과가 나옵니다.
+    </p>
+    <div class="row">
+      <button id="preview-reload" type="button">다시 생성</button>
+      <span class="pill" id="preview-status">불러오는 중…</span>
+    </div>
+    <p class="error hidden" id="preview-error"></p>
+
+    <div id="preview-result" class="hidden" aria-live="polite">
+      <div class="block"><h3>0.5초 훅</h3><p id="pv-hook"></p></div>
+      <div class="block"><h3>3초 리텐션</h3><p id="pv-retention"></p></div>
+      <div class="block"><h3>본문</h3><p id="pv-body"></p></div>
+      <div class="block"><h3>출처</h3><p id="pv-sources"></p><p class="meta" id="pv-sources-note"></p></div>
+      <div class="block"><h3>AI 고지 · CTA · 해시태그</h3><p id="pv-footer"></p></div>
+      <p class="meta mono" id="pv-digest"></p>
+
+      <h2 style="margin-top:20px">정책 검사</h2>
+      <p class="sub" id="pv-policy-summary"></p>
+      <ul class="checks" id="pv-checks"></ul>
+    </div>
+  </section>
+
+  <!-- What the buyer gets. Labelled as a pre-launch description because the
+       files are not on sale yet; every item below is the format the engine
+       already emits, not a promise about something unbuilt. -->
+  <section class="card" aria-labelledby="inside-title">
+    <h2 id="inside-title">무엇을 받나</h2>
+    <p class="notice" id="inside-notice">
+      지금은 출시 전입니다. 아래 구성은 이 엔진이 실제로 내보내는 형식에서 그대로 가져온 것이고,
+      판매 페이지가 열릴 때 같은 형식의 파일로 함께 제공됩니다.
+    </p>
+    <div class="cards">
+      <div class="mini">
+        <h3>① 워크플로 정의</h3>
+        <p>
+          5단계 퍼널(<span class="mono">stage_view → hook_view → retention_3s → cta_click → template_lead</span>)의
+          라벨과 순서, 산출물 스키마(<span class="mono">haxagon.content.artifact.v1</span>), 필드별 작성 규칙.
+        </p>
+      </div>
+      <div class="mini">
+        <h3>② 정책 검사 14항목</h3>
+        <p>
+          체크 id · 기준 · 가중치. 훅 길이, 출처 형식, 인용 표기, 수치 주장, AI 고지, CTA 가격 표기,
+          채널 한도, 개인정보·비밀값 14패턴, 과장 표현, 자리표시자.
+        </p>
+      </div>
+      <div class="mini">
+        <h3>③ 발행 준비 패키지</h3>
+        <p>
+          인스타 릴스 · 유튜브 쇼츠 · 틱톡별 캡션·제목·해시태그·AI 고지·CTA 슬롯
+          (<span class="mono">haxagon.publish.package.v1</span>). 업로드는 사람이 직접 합니다.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Limits stated before the price, not in fine print. -->
+  <section class="card" aria-labelledby="not-title">
+    <h2 id="not-title">무엇이 아닌지</h2>
+    <ul class="plain">
+      <li><strong>SNS 자동 업로드가 아닙니다.</strong> HAXAGON은 발행 준비물만 만들고, 실제 업로드는 검토한 사람이 직접 합니다.</li>
+      <li><strong>팩트체크 도구가 아닙니다.</strong> 출처는 제목과 URL 형식만 확인하며, 본문 내용을 대조하지는 않습니다.</li>
+      <li><strong>결제 기능이 없습니다.</strong> 이 페이지는 결제를 받지 않습니다. 결제·환불은 판매 채널의 규정을 따릅니다.</li>
+      <li><strong>성과를 보장하지 않습니다.</strong> 조회수·수익·전환을 약속하지 않습니다. 같은 이유로 ‘보장’·‘무조건’ 같은 표현은 검사에서 막힙니다.</li>
+    </ul>
+  </section>
+
+  <section class="card" aria-labelledby="data-title">
+    <h2 id="data-title">데이터는 어디에 남나</h2>
+    <ul class="plain">
+      <li>미리보기는 <strong>저장되지 않습니다</strong>. 응답에도 <span class="mono">stored: false</span>로 표시됩니다.</li>
+      <li>스튜디오에서 만든 초안은 이 서버의 SQLite 파일에 남고, 다른 곳으로 보내지 않습니다.</li>
+      <li>LLM을 켠 서버에서는 초안 본문만 해당 API로 전송됩니다. 이 페이지의 미리보기는 LLM을 쓰지 않습니다.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>HAXAGON · 사람이 결정하는 AI 에이전트</span>
+    <span><a href="/">Control Tower</a> · <a href="/content">콘텐츠 스튜디오</a> · <a href="/sitemap.xml">sitemap</a></span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var priceEl = document.getElementById("price");
+  var priceNoteEl = document.getElementById("price-note");
+  var stateEl = document.getElementById("offer-state");
+  var offerNoteEl = document.getElementById("offer-note");
+  var buyLink = document.getElementById("buy-link");
+  var statusEl = document.getElementById("preview-status");
+  var errorEl = document.getElementById("preview-error");
+  var resultEl = document.getElementById("preview-result");
+  var runBtn = document.getElementById("preview-run");
+  var reloadBtn = document.getElementById("preview-reload");
+
+  function text(id, value) {
+    document.getElementById(id).textContent = value;
+  }
+
+  function loadOffer() {
+    fetch("/api/content/template", { headers: { Accept: "application/json" } })
+      .then(function (response) {
+        if (!response.ok) { throw new Error("HTTP " + response.status); }
+        return response.json();
+      })
+      .then(function (data) {
+        var offer = data.template || {};
+        priceEl.textContent = offer.label || "가격 정보 없음";
+        priceNoteEl.textContent = offer.vat_included ? "VAT 포함 · 결제 기능 없음" : "";
+        if (offer.enabled && offer.url) {
+          stateEl.textContent = "판매 중";
+          stateEl.className = "state live";
+          buyLink.href = offer.url;
+          buyLink.classList.remove("hidden");
+          offerNoteEl.textContent = "구매는 판매 채널에서 진행됩니다. 이 페이지는 결제를 받지 않습니다.";
+        } else {
+          stateEl.textContent = "출시 전";
+          stateEl.className = "state";
+          offerNoteEl.textContent = offer.note || "판매 페이지가 아직 열리지 않았습니다.";
+        }
+      })
+      .catch(function () {
+        priceEl.textContent = "가격 정보 없음";
+        priceNoteEl.textContent = "";
+        stateEl.textContent = "상태 확인 불가";
+        offerNoteEl.textContent = "판매 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
+      });
+  }
+
+  function renderChecks(policy) {
+    var list = document.getElementById("pv-checks");
+    list.textContent = "";
+    var checks = policy.checks || [];
+    var passed = checks.filter(function (item) { return item.passed; }).length;
+    document.getElementById("pv-policy-summary").textContent =
+      policy.version + " · 검사 " + checks.length + "개 중 " + passed + "개 통과 · " + policy.notes;
+    checks.forEach(function (item) {
+      var li = document.createElement("li");
+      var mark = document.createElement("span");
+      mark.className = "mark " + (item.passed ? "ok" : "no");
+      mark.textContent = item.passed ? "✓" : "✕";
+      var body = document.createElement("div");
+      var label = document.createElement("div");
+      label.className = "check-label";
+      label.textContent = item.label;
+      var detail = document.createElement("div");
+      detail.className = "check-detail";
+      detail.textContent = item.detail + " · 가중치 " + item.weight;
+      body.appendChild(label);
+      body.appendChild(detail);
+      li.appendChild(mark);
+      li.appendChild(body);
+      list.appendChild(li);
+    });
+  }
+
+  function renderPreview(data) {
+    var preview = data.preview || {};
+    var policy = data.policy || {};
+    text("pv-hook", preview.hook_0_5s || "");
+    text("pv-retention", preview.retention_3s || "");
+    text("pv-body", preview.body || "");
+    text("pv-sources", (preview.sources || []).map(function (source) {
+      return "- " + source.title + " (" + source.url + ")";
+    }).join("\n") || "출처 없음");
+    text("pv-sources-note", preview.sources_note || "");
+    text("pv-footer", [
+      preview.ai_disclosure,
+      "CTA: " + (preview.cta || ""),
+      "해시태그: " + (preview.hashtags || []).join(" ")
+    ].join("\n"));
+    text("pv-digest", "artifact digest (sha256): " + (preview.digest || ""));
+
+    statusEl.textContent = "엔진 " + data.engine + " · 저장 " + (data.stored ? "됨" : "안 함") +
+      " · LLM " + (data.llm_used ? "사용" : "사용 안 함");
+    statusEl.className = "pill " + (policy.passed ? "ok" : "no");
+    renderChecks(policy);
+    resultEl.classList.remove("hidden");
+  }
+
+  function runPreview() {
+    runBtn.disabled = true;
+    reloadBtn.disabled = true;
+    errorEl.classList.add("hidden");
+    statusEl.textContent = "생성 중…";
+    statusEl.className = "pill";
+    fetch("/api/content/template/preview", { headers: { Accept: "application/json" } })
+      .then(function (response) {
+        if (!response.ok) { throw new Error("HTTP " + response.status); }
+        return response.json();
+      })
+      .then(renderPreview)
+      .catch(function () {
+        statusEl.textContent = "생성 실패";
+        statusEl.className = "pill no";
+        errorEl.textContent = "미리보기를 생성하지 못했습니다. 서버 상태를 확인한 뒤 다시 시도해 주세요.";
+        errorEl.classList.remove("hidden");
+      })
+      .then(function () {
+        runBtn.disabled = false;
+        reloadBtn.disabled = false;
+      });
+  }
+
+  runBtn.addEventListener("click", function () {
+    document.getElementById("preview").scrollIntoView({ behavior: "smooth", block: "start" });
+    runPreview();
+  });
+  reloadBtn.addEventListener("click", runPreview);
+
+  loadOffer();
+  runPreview();
+})();
+</script>
+</body>
+</html>
