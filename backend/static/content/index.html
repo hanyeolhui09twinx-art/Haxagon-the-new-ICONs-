@@ -463,10 +463,23 @@
           : "정책 검사를 통과했습니다. 발행에는 사람의 승인이 필요합니다.";
   }
 
+  function syncApprovalCard() {
+    // Section 3 starts hidden and nothing used to un-hide it, so a pending
+    // approval sat behind a display:none section: section 2 told the person
+    // the buttons were in section 3, and section 3 did not exist. Show the
+    // card whenever either of its two boxes has something in it, and keep it
+    // out of the page when neither does.
+    var card = document.getElementById("approval-card");
+    if (!card) return;
+    var hasApproval = !document.getElementById("approval-box").classList.contains("hidden");
+    var hasPackage = !document.getElementById("package-box").classList.contains("hidden");
+    card.classList.toggle("hidden", !hasApproval && !hasPackage);
+  }
+
   function renderApproval(approval, statusText) {
     var box = document.getElementById("approval-box");
     state.approval = approval;
-    if (!approval) { box.classList.add("hidden"); return; }
+    if (!approval) { box.classList.add("hidden"); syncApprovalCard(); return; }
     box.classList.remove("hidden");
     document.getElementById("approval-headline").textContent = statusText || "사람 승인 대기";
     document.getElementById("approval-detail").textContent =
@@ -477,14 +490,16 @@
     var isPending = approval.status === "pending";
     document.getElementById("approve").disabled = !isPending;
     document.getElementById("reject").disabled = !isPending;
+    syncApprovalCard();
   }
 
   function renderPackage(pkg) {
     var box = document.getElementById("package-box");
-    if (!pkg) { box.classList.add("hidden"); return; }
+    if (!pkg) { box.classList.add("hidden"); syncApprovalCard(); return; }
     box.classList.remove("hidden");
     document.getElementById("package-note").textContent = pkg.note || "";
     document.getElementById("package").textContent = JSON.stringify(pkg, null, 2);
+    syncApprovalCard();
   }
 
   function renderFunnel() {

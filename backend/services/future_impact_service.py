@@ -1266,14 +1266,43 @@ def generate_proposal(task, plan: list[dict], evidence: list[Any]) -> dict[str, 
 # ---------------------------------------------------------------------------
 # Verification
 # ---------------------------------------------------------------------------
-def _check(check_id: str, label: str, passed: bool, detail: str, weight: float = 1.0) -> dict:
+def _check(
+    check_id: str,
+    label: str,
+    passed: bool,
+    detail: str,
+    weight: float = 1.0,
+    severity: str = "blocking",
+) -> dict:
+    """One criterion, with the power to veto the verdict attached to it.
+
+    ``blocking`` means the artifact cannot be approved while this fails, no
+    matter how high the weighted average is; ``advisory`` means the failure is
+    recorded and shown but does not stop the chain. The weighted score is kept
+    for display and ranking — it is no longer the thing that decides whether a
+    failed criterion passed.
+    """
     return {
         "id": check_id,
         "label": label,
         "passed": bool(passed),
         "weight": weight,
         "detail": detail,
+        "severity": severity,
     }
+
+
+def _verdict(checks: list[dict[str, Any]]) -> str:
+    """A verdict that cannot be outvoted by a weighted average.
+
+    Any failed blocking criterion is a failure. Failures that are advisory only
+    are a warning: the artifact goes on to a person with the gap named, rather
+    than being rounded up to a pass.
+    """
+    failed = [item for item in checks if not item["passed"]]
+    if any(item.get("severity", "blocking") == "blocking" for item in failed):
+        return "fail"
+    return "warn" if failed else "pass"
 
 
 def verify_proposal(task, proposal: dict, plan: list[dict], evidence: list[Any]) -> dict[str, Any]:
@@ -1305,6 +1334,7 @@ def verify_proposal(task, proposal: dict, plan: list[dict], evidence: list[Any])
             len(plan) >= 5,
             f"{len(plan)}단계",
             weight=0.8,
+            severity="advisory",
         ),
         _check(
             "artifacts_present",
@@ -1319,6 +1349,7 @@ def verify_proposal(task, proposal: dict, plan: list[dict], evidence: list[Any])
             bool(criteria),
             f"{len(criteria)}건 기준" if criteria else "성공 기준 미입력",
             weight=1.0,
+            severity="advisory",
         ),
         _check(
             "risks_documented",
@@ -1326,6 +1357,7 @@ def verify_proposal(task, proposal: dict, plan: list[dict], evidence: list[Any])
             len(risks) >= 2,
             f"{len(risks)}건 위험",
             weight=0.8,
+            severity="advisory",
         ),
         _check(
             "constraints_respected",
@@ -1333,6 +1365,7 @@ def verify_proposal(task, proposal: dict, plan: list[dict], evidence: list[Any])
             len(task.constraints) == 0 or bool(approach),
             f"제약 {len(task.constraints)}건" if task.constraints else "제약 없음",
             weight=0.7,
+            severity="advisory",
         ),
         _check(
             "no_placeholder_only",
@@ -1346,7 +1379,7 @@ def verify_proposal(task, proposal: dict, plan: list[dict], evidence: list[Any])
     total = sum(item["weight"] for item in checks)
     earned = sum(item["weight"] for item in checks if item["passed"])
     score = round(earned / total, 3) if total else 0.0
-    verdict = "pass" if score >= 0.8 else "warn" if score >= 0.55 else "fail"
+    verdict = _verdict(checks)
 
     failed = [item["label"] for item in checks if not item["passed"]]
     notes = (
@@ -1403,6 +1436,7 @@ def verify_final(task, analysis: Any, impact: Any, evidence: list[Any]) -> dict[
             coverage,
             "고아 시나리오 없음" if coverage else "연결되지 않은 시나리오 존재",
             weight=1.2,
+            severity="advisory",
         ),
         _check(
             "probability_bounded",
@@ -1410,6 +1444,7 @@ def verify_final(task, analysis: Any, impact: Any, evidence: list[Any]) -> dict[
             probability_ok,
             f"합계 {sum(float(s.probability) for s in scenarios):.2f}" if scenarios else "없음",
             weight=0.8,
+            severity="advisory",
         ),
         _check(
             "future_impact_scored",
@@ -1417,20 +1452,19 @@ def verify_final(task, analysis: Any, impact: Any, evidence: list[Any]) -> dict[
             impact is not None,
             "3개 지평 점수" if impact else "없음",
             weight=1.0,
+            severity="advisory",
         ),
-        _check(
-            "human_gate",
-            "사람 승인 전 상태",
-            task.status.value in {"awaiting_approval", "approved", "revision_requested", "rejected"},
-            task.status.value,
-            weight=0.5,
-        ),
+        # The old ``human_gate`` check ("사람 승인 전 상태") lived here and was
+        # structurally unable to pass: this stage runs *before* the approval
+        # stage, so the task is always still running. A criterion that cannot
+        # pass is not a check, it is a permanent warning. The approval itself is
+        # recorded on the hash-chained audit log by the decide endpoint.
     ]
 
     total = sum(item["weight"] for item in checks)
     earned = sum(item["weight"] for item in checks if item["passed"])
     score = round(earned / total, 3) if total else 0.0
-    verdict = "pass" if score >= 0.85 else "warn" if score >= 0.6 else "fail"
+    verdict = _verdict(checks)
     failed = [item["label"] for item in checks if not item["passed"]]
     notes = "근거→시나리오→추천 사슬이 무결합니다." if not failed else "미통과: " + ", ".join(failed)
     return {"stage": "final", "verdict": verdict, "score": score, "checks": checks, "notes": notes}

@@ -95,7 +95,21 @@ def test_missing_task_returns_404(client):
 
 def test_delete_task(client, sample_task_payload):
     task = client.post("/api/tasks", json=sample_task_payload).json()["task"]
-    assert client.delete(f"/api/tasks/{task['id']}").status_code == 204
+
+    # delete_task is a human-approval action: the first call creates the
+    # approval and deletes nothing, the retry spends it.
+    refused = client.delete(f"/api/tasks/{task['id']}")
+    assert refused.status_code == 403
+    approval_id = refused.json()["detail"]["approval_id"]
+    assert client.post(
+        f"/api/agent/approvals/{approval_id}/review",
+        json={"reviewer": "operator", "approve": True},
+    ).status_code == 200
+
+    assert (
+        client.delete(f"/api/tasks/{task['id']}", params={"approval_id": approval_id}).status_code
+        == 204
+    )
     assert client.get(f"/api/tasks/{task['id']}").status_code == 404
 
 

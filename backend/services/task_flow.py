@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Task, TaskStatus
 from ..schemas.task import TaskCreate
+from ..security import intent_gate
 from . import preflight, sovereignty_service, task_service
 from .orchestrator import PersonalAgentOrchestrator
 
@@ -27,6 +28,9 @@ class CreateOutcome:
     message: str
     created: bool
     clarification: dict[str, Any] | None = None
+    #: Set when the authorization gate refused the request before a task
+    #: existed. The caller returns this to the person; nothing was stored.
+    blocked: intent_gate.GateRefusal | None = None
 
 
 def create_task(db: Session, payload: TaskCreate) -> CreateOutcome:
@@ -35,7 +39,20 @@ def create_task(db: Session, payload: TaskCreate) -> CreateOutcome:
     A request that needs clarification is *not* stored. Storing it would leave a
     half-question in the operator's list and invite someone to press "run" on it
     later, which is the same guess with an extra click.
+
+    The authorization gate is asked first: a request that *is* a forbidden
+    action must be refused here, not turned into a plan that ends on an
+    approval card.
     """
+    refusal = intent_gate.precheck(db, payload)
+    if refusal is not None:
+        return CreateOutcome(
+            task=None,
+            message=refusal.message,
+            created=False,
+            blocked=refusal,
+        )
+
     clarity = preflight.check(payload)
     if clarity.needed:
         return CreateOutcome(

@@ -146,9 +146,12 @@ class RunResponse(BaseModel):
     message: str = ""
     task: TaskDetail | None = None
     #: "created" when a task exists, "needs_clarification" when the request was
-    #: answered with questions instead of being stored.
+    #: answered with questions instead of being stored, "awaiting_gate_approval"
+    #: when the authorization gate asked for a person before anything runs.
     status: str = "created"
     clarification: dict | None = None
+    #: The gate's answer, when it spoke before a task was created.
+    gate: dict | None = None
 
 
 class StatsResponse(BaseModel):
