@@ -159,6 +159,8 @@ def _task_preflight(db: Session, args: TaskCreate) -> tuple[str, dict]:
 
 def _task_create(db: Session, args: TaskCreate) -> tuple[str, dict]:
     outcome = create_task_flow(db, args)
+    if outcome.blocked is not None:
+        raise CommandError("blocked_by_policy", outcome.blocked.message, 403)
     payload: dict[str, Any] = {
         "created": outcome.created,
         "message": outcome.message,

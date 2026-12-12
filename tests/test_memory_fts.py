@@ -148,7 +148,17 @@ def test_events_survive_deleting_the_task(client):
     before = client.get(f"/api/memory/events?task_id={task['id']}&limit=100").json()
     assert before
 
-    assert client.delete(f"/api/tasks/{task['id']}").status_code == 204
+    refused = client.delete(f"/api/tasks/{task['id']}")
+    assert refused.status_code == 403
+    approval_id = refused.json()["detail"]["approval_id"]
+    client.post(
+        f"/api/agent/approvals/{approval_id}/review",
+        json={"reviewer": "operator", "approve": True},
+    )
+    assert (
+        client.delete(f"/api/tasks/{task['id']}", params={"approval_id": approval_id}).status_code
+        == 204
+    )
 
     after = client.get(f"/api/memory/events?task_id={task['id']}&limit=100").json()
     assert len(after) == len(before)

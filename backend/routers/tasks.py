@@ -18,7 +18,18 @@ from ..schemas.task import (
     TaskSummary,
 )
 from ..security.auth import require_api_auth
-from ..security.custos_gate import record_human_decision
+from ..security.custos_gate import (
+    CustosActionRequest,
+    CustosApprovalConflict,
+    CustosApprovalExpired,
+    CustosApprovalNotFound,
+    CustosBlocked,
+    CustosDecision,
+    CustosEvidence,
+    CustosGate,
+    CustosGateError,
+    record_human_decision,
+)
 from ..services import task_flow, task_service
 from ..services.orchestrator import PersonalAgentOrchestrator, decide
 
@@ -41,6 +52,24 @@ def create_task(
     db: Session = Depends(get_db),
 ) -> RunResponse:
     outcome = task_flow.create_task(db, payload)
+    if outcome.blocked is not None:
+        refusal = outcome.blocked
+        if refusal.decision == CustosDecision.BLOCK.value:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, refusal.message)
+        # The gate wants a person. The task was not stored: this was an action
+        # request, not something to plan, and the approval is the gate's.
+        response.status_code = status.HTTP_202_ACCEPTED
+        return RunResponse(
+            ok=True,
+            message=outcome.message,
+            task=None,
+            status="awaiting_gate_approval",
+            gate={
+                "decision": refusal.decision,
+                "action": refusal.action,
+                "approval_id": refusal.approval_id,
+            },
+        )
     if not outcome.created:
         # 202: nothing was stored and nothing ran. The body carries the questions
         # that would let the next attempt run.
@@ -177,11 +206,68 @@ def export_task(task_id: str, db: Session = Depends(get_db)) -> JSONResponse:
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[Depends(require_api_auth)],
 )
-def delete_task(task_id: str, db: Session = Depends(get_db)) -> None:
+def delete_task(
+    task_id: str,
+    approval_id: str | None = Query(default=None, max_length=64),
+    db: Session = Depends(get_db),
+) -> None:
+    """Delete a task through the authorization gate.
+
+    ``delete_task`` is a human-approval action in the gate's policy, and it is a
+    side-effect action: it changes the record, so it cannot ride a policy
+    decision alone. The first call therefore creates a pending approval and
+    deletes nothing; the retry with that ``approval_id`` executes only after a
+    person approved it, spends the single-use grant the gate issued, and only
+    then removes the row. The audit entry is written after the delete succeeds,
+    so a failed delete leaves no "DELETED" claim behind.
+    """
     task = task_service.get_task(db, task_id)
     if task is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "과업을 찾을 수 없습니다.")
+
+    request = CustosActionRequest(
+        agent_id="personal-agent",
+        action="delete_task",
+        resource=f"task:{task_id}",
+        parameters={"task_id": task_id},
+        evidence=(
+            CustosEvidence(
+                source="request:operator",
+                excerpt=f"운영자가 과업 {task_id} 삭제를 직접 요청했습니다.",
+            ),
+        ),
+    )
+    gate = CustosGate(db)
+
+    if not approval_id:
+        outcome = gate.submit(request, actor="operator")
+        if outcome.decision is CustosDecision.BLOCK:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, outcome.reason)
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "approval_required",
+                "message": "과업 삭제는 사람의 게이트 승인이 필요합니다. 승인 후 approval_id와 함께 다시 요청해 주세요.",
+                "decision": outcome.decision.value,
+                "approval_id": outcome.approval.id if outcome.approval else None,
+            },
+        )
+
+    try:
+        outcome = gate.execute_approved(request, approval_id, actor="operator")
+    except CustosApprovalNotFound as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "승인 요청을 찾을 수 없습니다.") from exc
+    except (CustosApprovalExpired, CustosApprovalConflict) as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except CustosBlocked as exc:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
+    except CustosGateError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    if outcome.grant is None:  # pragma: no cover - execute_approved always grants
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "게이트가 실행 권한을 발급하지 않았습니다.")
+
     task_service.delete_task(db, task)
+    gate.consume_grant(outcome.grant.token, request, actor="operator")
     record_human_decision(
         db,
         actor="operator",

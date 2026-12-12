@@ -113,3 +113,25 @@ def test_page_does_not_hardcode_the_price_or_the_funnel(client):
 
 def test_static_helpers_are_local(client):
     assert client.get("/static/session-token.js").status_code == 200
+
+
+def test_the_approval_card_is_unhidden_when_there_is_an_approval():
+    """P0-3: ``#approval-card`` started ``hidden`` and nothing removed it.
+
+    The publish flow told the person the buttons were "아래 3번 카드" while
+    section 3 stayed ``display:none``, so a pending approval could never be
+    approved from the page at all.
+    """
+    html = PAGE.read_text(encoding="utf-8")
+    assert 'class="card hidden" id="approval-card"' in html, "the card still starts hidden"
+
+    sync = html.split("function syncApprovalCard", 1)[1].split("function renderApproval", 1)[0]
+    assert 'getElementById("approval-card")' in sync
+    assert "card.classList.toggle(\"hidden\"" in sync
+
+    render = html.split("function renderApproval", 1)[1].split("function renderPackage", 1)[0]
+    assert "box.classList.remove(\"hidden\")" in render
+    assert "syncApprovalCard()" in render
+
+    package_render = html.split("function renderPackage", 1)[1].split("function renderFunnel", 1)[0]
+    assert "syncApprovalCard()" in package_render
